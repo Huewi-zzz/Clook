@@ -1,36 +1,141 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Clook — Campus Lost & Found Smart Matcher
+> **Every clue brings it back.**
 
-## Getting Started
+**Clook** *(formerly HanapCampus)* is a web-based Campus Lost & Found application built for **Linear Algebra with Software Simulation (Long Exam 2)** by **Group 4**.
 
-First, run the development server:
+It solves the everyday campus problem of scattered lost-and-found posts by turning item clues (type, color, marks, location, and brand) into **26-dimensional vectors** and ranking the closest found items using **manual Linear Algebra**—no black-box math libraries required.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Live Demo
+- **Deployed App (Vercel):** `https://your-clook-link.vercel.app` *(Replace with your live Vercel URL once deployed)*
+
+---
+
+## What Clook Does (Current Revised Features)
+
+### 1. Clean, Student-Friendly Interface (Zero Math Intimidation)
+- **Find Item (Smart Matcher):** Students simply tap the clues they remember (e.g., *Tumbler*, *Black*, *Stickers*, *Main Library*, *Aquaflask*) and choose between **Smart Rarity** or **Standard Match**. Clook ranks all found items from highest to lowest match and shows plain-English *"Matching clues"* chips.
+- **Found Board:** Browse all turned-in campus items with a quick keyword search bar (supports searching by item name, brand, location, or description) and an option to include or hide returned items.
+- **Report Found Item:** Easy form for students and staff to log newly found items. Submitting automatically encodes the item into a 26-dimension vector and adds it to the board.
+- **Claim Details Modal:** Clearly shows where the item was found, which campus desk holds it, and how officers can mark it as returned.
+
+### 2. Dedicated **Math Lab** Tab (For Grading & Transparency)
+To keep the main experience friendly for everyday students, **all Linear Algebra formulas, vectors, and matrices are organized inside one dedicated `Math Lab` tab**:
+- **Matrix Inspector (`MatrixViewModal`):** View the full Binary Feature Matrix **F** (`m × 26`), the Row-Normalized Matrix **F̂**, and the dynamic **IDF Rarity Weight Table** side by side.
+- **Step-by-Step Math Proof (`MathExplanationModal`):** Click **View Full Proof** on any ranked item to inspect the query vector **q**, found vector **f**, feature-by-feature table, dot product, Euclidean norms, final `cos(θ)` score, and a one-click **Copy Steps** exam proof.
+- **1-Click Defense Test Query:** Loads the standard test query `{Tumbler, Black, Stickers, Main Library, Aquaflask}` inside the Math Lab for quick live demonstration.
+
+### 3. Manual Linear Algebra Engine (`lib/linearAlgebra.js`)
+Every mathematical operation is written from scratch using standard JavaScript arrays and `for` loops:
+- **Core Primitives:** `computeDotProduct`, `computeMagnitude` (Euclidean L2 norm), `normalizeVector`, `transposeMatrix`, `matrixMultiply`, `matrixVectorMultiply`, `normalizeMatrixRows`, and `buildDiagonalMatrix`.
+- **Single Matrix-Vector Scoring:** All unclaimed items are scored simultaneously via `s = F̂ · q̂`.
+- **Dual Scoring Modes:**
+  - **Basic Mode (Unweighted Cosine Similarity):** Treats all features equally (`w_j = 1`).
+  - **Weighted Mode (Dynamic IDF Rarity):** Automatically gives higher weight to rarer campus clues using:
+    `w_j = ln((N + 1) / (n_j + 1)) + 1`
+    and computes `cos(θ) = Σ(w_j · q_j · f_j) / (√Σ(w_j · q_j²) × √Σ(w_j · f_j²))`.
+- **Edge-Case Safety:** Blocks empty/zero queries with a friendly warning (never produces `NaN`), displays 0% matches gracefully, and breaks ties by most recent date found.
+
+### 4. Unified 26-Dimension Feature Vocabulary
+Every item is encoded into `{0, 1}^26` across 5 standardized groups:
+
+| Group | Indices | Included Labels |
+| :--- | :--- | :--- |
+| **Type** (6) | `0–5` | Tumbler, Umbrella, Calculator, ID/Wallet, Electronics, Bag |
+| **Color** (5) | `6–10` | Black, Blue, Red, Silver/Gray, Other Color |
+| **Marks** (5) | `11–15` | Stickers, Scratches, Name Tag, Strap, Dent |
+| **Location** (6) | `16–21` | Main Library, College Canteen, Gymnasium, Admin Bldg, Engineering Bldg, Main Gate / Grounds |
+| **Brand** (4) | `22–25` | Aquaflask, Hydro Flask, Casio, Generic |
+
+### 5. Security, Privacy & Data Reliability
+- **Server-Only Officer Passcode:** Marking an item as returned is verified through a Next.js server route (`app/api/admin/verify/route.js`) that reads `ADMIN_PASSCODE` from environment variables (never exposed to the browser), uses constant-time SHA-256 comparison, and rate-limits failed attempts (max 5 tries per 15 minutes).
+- **RA 10173 Privacy-Safe Sample Data:** Pre-loaded with 15 realistic Philippine campus items containing zero real student names, ID numbers, or personal details.
+- **Zero-Crash Storage Fallback & Migration:** Uses browser `LocalStorage` automatically when Supabase keys are not set, and safely migrates older 9-dimension saved items (`v1`) to the new 26-dimension format (`v2`).
+
+---
+
+## Tech Stack
+- **Framework:** Next.js (App Router, JavaScript) & React
+- **Styling & Icons:** Tailwind CSS, Lucide React
+- **Math Engine:** 100% Manual JavaScript (`lib/linearAlgebra.js`)
+- **Data Layer:** LocalStorage Demo Mode + Supabase Client Ready (`lib/supabase.js`)
+- **Deployment:** Vercel
+
+---
+
+## Project Folder Structure
+
+```text
+hanapcampus/
+├── app/
+│   ├── api/admin/verify/
+│   │   └── route.js               # Server-side officer passcode check + rate limiter
+│   ├── globals.css                # Tailwind CSS styles
+│   ├── layout.js                  # Root layout & browser tab title
+│   └── page.js                    # Main Clook UI (Find Item, Found Board, Report, Math Lab)
+├── components/
+│   ├── MathExplanationModal.jsx   # Step-by-step Cosine Similarity proof modal
+│   └── MatrixViewModal.jsx        # Matrix F, Normalized F̂, and IDF Weights modal
+├── data/
+│   └── sampleItems.js             # 15 sanitized Philippine campus items (auto-vectorized)
+├── lib/
+│   ├── linearAlgebra.js           # Manual 26-dim Linear Algebra engine
+│   └── supabase.js                # Data CRUD + legacy LocalStorage migration
+├── scripts/
+│   └── verifyMath.mjs             # Independent automated math checker
+├── .env.example                   # Safe template for environment variables
+└── README.md                      # Project documentation (this file)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## How to Run Locally (For Groupmates & Graders)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Prerequisites
+- [Node.js (LTS)](https://nodejs.org/) installed on your computer.
 
-## Learn More
+### 1. Clone the repository & install packages
+```bash
+git clone [https://github.com/YOUR-USERNAME/hanapcampus.git](https://github.com/YOUR-USERNAME/hanapcampus.git)
+cd hanapcampus
+npm install
+```
 
-To learn more about Next.js, take a look at the following resources:
+### 2. Set up your local environment variable
+Create a file named `.env.local` in the main `hanapcampus` folder (copying `.env.example`) and add your officer passcode:
+```env
+ADMIN_PASSCODE=YourStrongOfficerPasscode2026
+```
+*(Never commit `.env.local` to GitHub—it is ignored automatically by `.gitignore`.)*
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 3. Verify the Linear Algebra math engine
+Run the independent verification script to confirm all Basic Mode test cases (`100.0%`, `44.7%`, `51.6%`, `22.4%`, empty-query guard) and IDF Weighted checks pass:
+```bash
+node scripts/verifyMath.mjs
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 4. Start the development server
+```bash
+npm run dev
+```
+Open `http://localhost:3000` in your browser.
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploying to Vercel
+1. Push your branch to GitHub and import the repository on [vercel.com](https://vercel.com).
+2. In Vercel's **Environment Variables** section, add:
+   - **Key:** `ADMIN_PASSCODE`
+   - **Value:** *(your chosen officer passcode)*
+3. Click **Deploy**. Always run `npm run build` locally before pushing major updates.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Group 4 Credits
+- **[Member 1 Name]** — Role *(e.g., Lead Developer / Linear Algebra Engine)*
+- **[Member 2 Name]** — Role
+- **[Member 3 Name]** — Role
+- **[Member 4 Name]** — Role
+
+*Built for Linear Algebra with Software Simulation (December 2026). AI coding assistance was used for UI scaffolding, debugging, and documentation drafting, with all mathematical formulas and test outputs independently verified.*
