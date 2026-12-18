@@ -45,6 +45,7 @@ import {
 } from "../lib/supabase";
 import MathExplanationModal from "../components/MathExplanationModal";
 import MatrixViewModal from "../components/MatrixViewModal";
+import ClookLanding from "../components/ClookLanding";
 
 /* ============================================================================
  * EDIT YOUR APP NAME, TAGLINE & DESCRIPTION HERE (from your attached file)
@@ -75,7 +76,7 @@ export default function ClookPage() {
   // Core Data State
   const [items, setItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-
+  const [showLanding, setShowLanding] = useState(true);
   // Tabs: "finder" | "board" | "report" | "mathlab"
   const [activeTab, setActiveTab] = useState("finder");
   const [showClaimedItems, setShowClaimedItems] = useState(false);
@@ -379,12 +380,12 @@ export default function ClookPage() {
 
   const renderItemIcon = (type) => {
     const t = (type || "").toLowerCase();
-    if (t.includes("tumbler")) return <GlassWater className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("umbrella")) return <Umbrella className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("calculator")) return <Calculator className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("electronic")) return <Laptop className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("bag")) return <ShoppingBag className="w-7 h-7 text-[#7B1113]" />;
-    return <Wallet className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("tumbler")) return <GlassWater className="w-7 h-7 text-[#FF7A59]" />;
+    if (t.includes("umbrella")) return <Umbrella className="w-7 h-7 text-[#FF7A59]" />;
+    if (t.includes("calculator")) return <Calculator className="w-7 h-7 text-[#FF7A59]" />;
+    if (t.includes("electronic")) return <Laptop className="w-7 h-7 text-[#FF7A59]" />;
+    if (t.includes("bag")) return <ShoppingBag className="w-7 h-7 text-[#FF7A59]" />;
+    return <Wallet className="w-7 h-7 text-[#FF7A59]" />;
   };
 
   const renderFriendlyMatchBadge = (mathResult) => {
@@ -392,7 +393,7 @@ export default function ClookPage() {
 
     if (mathResult.dotProduct === 0 || mathResult.percentage === 0) {
       return (
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-500 border border-stone-200">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#2D204E] text-[#B6B0D2] border border-[rgba(123,140,222,0.22)]">
           No matching clues
         </span>
       );
@@ -416,20 +417,42 @@ export default function ClookPage() {
     }
 
     return (
-      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-600 border border-stone-200">
+      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#2D204E] text-[#C8C3E0] border border-[rgba(123,140,222,0.22)]">
         {mathResult.percentage.toFixed(1)}% Low Match
       </span>
     );
   };
 
   const unclaimedCount = items.filter((i) => !i.claimedStatus).length;
-
+  
+  if (showLanding) {
+    return (
+      <ClookLanding
+        onLaunchMatcher={() => {
+          setActiveTab("finder");
+          setShowLanding(false);
+        }}
+        onOpenMathLab={() => {
+          setActiveTab("mathlab");
+          setShowLanding(false);
+        }}
+        onOpenFoundBoard={() => {
+          setActiveTab("board");
+          setShowLanding(false);
+        }}
+        onOpenReportFound={() => {
+          setActiveTab("report");
+          setShowLanding(false);
+        }}
+      />
+    );
+  }
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1F191A] flex flex-col">
+    <div className="min-h-screen bg-[#160F29] text-[#F8F7FF] flex flex-col">
       {/* =================================================================== */}
       {/* TOP NAVIGATION BAR                                                  */}
       {/* =================================================================== */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-xs">
+      <header className="sticky top-0 z-30 bg-[#160F29]/90 backdrop-blur-md border-b border-[rgba(123,140,222,0.22)] shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
             {/* Clook Brand Logo */}
@@ -437,19 +460,17 @@ export default function ClookPage() {
               onClick={() => setActiveTab("finder")}
               className="flex items-center gap-3 text-left group"
             >
-              <div className="w-10 h-10 rounded-2xl bg-[#7B1113] text-[#D4AF37] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-                <Compass className="w-5 h-5" />
-              </div>
+              <img src="/logo.webp" alt="Clook" className="w-10 h-10 rounded-2xl object-cover border border-[rgba(123,140,222,0.35)] shadow-sm group-hover:scale-105 transition-transform shrink-0" />
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xl font-black tracking-tight text-[#7B1113]">
+                  <span className="text-xl font-black tracking-tight text-[#FF7A59]">
                     {BRAND.name}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-[#7B1113] border border-[#D4AF37]/40">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-[#FF7A59] border border-[#D4AF37]/40">
                     Campus Lost &amp; Found
                   </span>
                 </div>
-                <p className="text-xs text-stone-500">{BRAND.tagline}</p>
+                <p className="text-xs text-[#B6B0D2]">{BRAND.tagline}</p>
               </div>
             </button>
 
@@ -459,8 +480,8 @@ export default function ClookPage() {
                 onClick={() => setActiveTab("finder")}
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
                   activeTab === "finder"
-                    ? "bg-[#7B1113] text-white shadow-sm"
-                    : "text-stone-600 hover:bg-stone-100"
+                    ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white shadow-sm"
+                    : "text-[#C8C3E0] hover:bg-[#2D204E]"
                 }`}
               >
                 <Search className="w-3.5 h-3.5" />
@@ -471,8 +492,8 @@ export default function ClookPage() {
                 onClick={() => setActiveTab("board")}
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                   activeTab === "board"
-                    ? "bg-[#7B1113] text-white shadow-sm"
-                    : "text-stone-600 hover:bg-stone-100"
+                    ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white shadow-sm"
+                    : "text-[#C8C3E0] hover:bg-[#2D204E]"
                 }`}
               >
                 Found Board ({unclaimedCount})
@@ -482,8 +503,8 @@ export default function ClookPage() {
                 onClick={() => setActiveTab("report")}
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
                   activeTab === "report"
-                    ? "bg-[#7B1113] text-white shadow-sm"
-                    : "text-stone-600 hover:bg-stone-100"
+                    ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white shadow-sm"
+                    : "text-[#C8C3E0] hover:bg-[#2D204E]"
                 }`}
               >
                 <PlusCircle className="w-3.5 h-3.5" />
@@ -498,7 +519,7 @@ export default function ClookPage() {
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 border ${
                   activeTab === "mathlab"
                     ? "bg-[#1F191A] text-[#D4AF37] border-[#1F191A] shadow-sm"
-                    : "bg-amber-50/70 text-[#7B1113] border-[#D4AF37]/50 hover:bg-amber-100/70"
+                    : "bg-amber-50/70 text-[#FF7A59] border-[#D4AF37]/50 hover:bg-amber-100/70"
                 }`}
               >
                 <FlaskConical className="w-3.5 h-3.5" />
@@ -513,11 +534,11 @@ export default function ClookPage() {
       {/* EDITORIAL HERO SECTION (NO MATH JARGON)                             */}
       {/* =================================================================== */}
       {activeTab !== "mathlab" && (
-        <section className="bg-gradient-to-br from-[#610D0F] via-[#7B1113] to-[#4A0A0B] text-white relative overflow-hidden">
+        <section className="bg-gradient-to-br from-[#23183F] via-[#1B1233] to-[#160F29] text-[#F8F7FF] border-b border-[rgba(123,140,222,0.22)] relative overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-11 relative z-10">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-              <div className="max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#D4AF37] bg-white/10 px-3 py-1 rounded-full border border-white/15 mb-3">
+              <div className="flex-1 min-w-0 max-w-xl">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#D4AF37] bg-[#23183F]/10 px-3 py-1 rounded-full border border-white/15 mb-3">
                   <Sparkles className="w-3.5 h-3.5" />
                   {BRAND.tagline}
                 </span>
@@ -533,21 +554,24 @@ export default function ClookPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-3 min-w-[130px]">
-                  <div className="text-[11px] uppercase tracking-wider text-red-200">
-                    Waiting to Claim
-                  </div>
-                  <div className="text-2xl font-black text-[#F3D77A] mt-0.5">
-                    {unclaimedCount} items
-                  </div>
-                </div>
-                <button
-                  onClick={() => setActiveTab("report")}
-                  className="bg-[#D4AF37] hover:bg-[#c59f2c] text-[#2A0607] font-extrabold text-sm px-5 py-3.5 rounded-2xl shadow-md transition-colors flex items-center gap-2"
-                >
-                  Found an Item?
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                {activeTab !== "mathlab" && (
+  <div className="relative hidden lg:flex items-center justify-end w-[300px] xl:w-[340px] shrink-0">
+    <div
+      aria-hidden="true"
+      className="clook-aura pointer-events-none absolute right-4 h-56 w-56 rounded-full bg-gradient-to-tr from-[#7C5CFA]/35 via-[#FF5275]/25 to-[#FF7A59]/20 blur-2xl"
+    />
+    <img
+      src="/clook-hero-callout.webp"
+      alt={
+        activeTab === "finder"
+          ? "Clook mascot with Tumbler, Aquaflask, Main Library, and Stickers clues"
+          : "Clook campus lost-and-found mascot"
+      }
+      className="clook-float relative z-10 w-full max-w-[420px] h-auto rounded-2xl object-contain mix-blend-lighten drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
+    />
+  </div>
+)}
+            
               </div>
             </div>
           </div>
@@ -559,18 +583,18 @@ export default function ClookPage() {
       {/* =================================================================== */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* ----------------------------------------------------------------- */}
-        {/* TAB 1: SMART FINDER (FRIENDLY CLUE MATCHING — ZERO MATH CLUTTER)  */}
+        {/* TAB 1: SMART FINDER (FRIENDLY CLUE MATCHING â€” ZERO MATH CLUTTER)  */}
         {/* ----------------------------------------------------------------- */}
         {activeTab === "finder" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
             {/* Left Clue Panel */}
-            <aside className="lg:col-span-4 bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden lg:sticky lg:top-24">
-              <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/70">
+            <aside className="lg:col-span-4 bg-[#23183F] rounded-3xl shadow-sm border border-[rgba(123,140,222,0.22)] overflow-hidden lg:sticky lg:top-24">
+              <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-[#1B1233]/70">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#1F191A]">
+                  <h2 className="text-base font-extrabold text-[#F8F7FF]">
                     What clues do you remember?
                   </h2>
-                  <p className="text-xs text-stone-500 mt-0.5">
+                  <p className="text-xs text-[#B6B0D2] mt-0.5">
                     Tap any details that describe your lost item
                   </p>
                 </div>
@@ -578,7 +602,7 @@ export default function ClookPage() {
                   <button
                     type="button"
                     onClick={handleResetClues}
-                    className="text-xs font-bold text-[#7B1113] hover:underline inline-flex items-center gap-1"
+                    className="text-xs font-bold text-[#FF7A59] hover:underline inline-flex items-center gap-1"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Clear
                   </button>
@@ -587,15 +611,15 @@ export default function ClookPage() {
 
               <form onSubmit={handleFindMatches} className="p-6 space-y-5">
                 {/* Friendly Matching Style Toggle */}
-                <div className="bg-[#FAF8F5] p-1.5 rounded-2xl border border-stone-200">
+                <div className="bg-[#160F29] p-1.5 rounded-2xl border border-[rgba(123,140,222,0.22)]">
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => setScoringMode("weighted")}
                       className={`py-2 px-2.5 rounded-xl text-xs font-extrabold transition-all ${
                         scoringMode === "weighted"
-                          ? "bg-[#7B1113] text-white shadow-xs"
-                          : "text-stone-600 hover:bg-white"
+                          ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white shadow-xs"
+                          : "text-[#C8C3E0] hover:bg-[#23183F]"
                       }`}
                     >
                       Smart Rarity
@@ -605,14 +629,14 @@ export default function ClookPage() {
                       onClick={() => setScoringMode("basic")}
                       className={`py-2 px-2.5 rounded-xl text-xs font-extrabold transition-all ${
                         scoringMode === "basic"
-                          ? "bg-[#7B1113] text-white shadow-xs"
-                          : "text-stone-600 hover:bg-white"
+                          ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white shadow-xs"
+                          : "text-[#C8C3E0] hover:bg-[#23183F]"
                       }`}
                     >
                       Standard Match
                     </button>
                   </div>
-                  <p className="text-[11px] text-stone-500 px-2 pt-1.5 pb-0.5">
+                  <p className="text-[11px] text-[#B6B0D2] px-2 pt-1.5 pb-0.5">
                     {scoringMode === "weighted"
                       ? "Prioritizes unique clues like stickers, brand, or rare colors."
                       : "Treats every selected clue with equal importance."}
@@ -636,8 +660,8 @@ export default function ClookPage() {
                               onClick={() => handleToggleClue(feat.id)}
                               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                                 active
-                                  ? "bg-[#7B1113] text-white border-[#7B1113] shadow-xs"
-                                  : "bg-white text-stone-700 border-stone-200 hover:border-[#7B1113]/40 hover:bg-stone-50"
+                                  ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white border-[#7B1113] shadow-xs"
+                                  : "bg-[#23183F] text-[#E4E1F5] border-[rgba(123,140,222,0.22)] clook-hover-glow hover:bg-[#1B1233]"
                               }`}
                             >
                               {feat.id}
@@ -658,12 +682,12 @@ export default function ClookPage() {
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 px-4 rounded-2xl bg-[#7B1113] hover:bg-[#5e0c0e] text-white font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#FF5275] to-[#FF7A59] hover:bg-[#5e0c0e] text-white font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2"
                 >
                   <Search className="w-4 h-4 text-[#D4AF37]" />
                   Find Matching Items
                   {selectedClueIds.length > 0 && (
-                    <span className="bg-white/20 text-xs px-2 py-0.5 rounded-full">
+                    <span className="bg-[#23183F]/20 text-xs px-2 py-0.5 rounded-full">
                       {selectedClueIds.length}
                     </span>
                   )}
@@ -674,9 +698,9 @@ export default function ClookPage() {
             {/* Right Results Column */}
             <section className="lg:col-span-8 space-y-4">
               {activeQueryVector ? (
-                <div className="bg-white border-2 border-[#D4AF37] rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+                <div className="bg-[#23183F] border-2 border-[#D4AF37] rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
                   <div>
-                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113] flex items-center gap-1.5">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF7A59] flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-[#D4AF37]" />
                       Closest Matches Ranked for You
                     </div>
@@ -684,7 +708,7 @@ export default function ClookPage() {
                       {selectedClueIds.map((clue) => (
                         <span
                           key={clue}
-                          className="text-xs font-semibold bg-amber-50 text-[#7B1113] px-2.5 py-0.5 rounded-full border border-[#D4AF37]/40"
+                          className="text-xs font-semibold bg-amber-50 text-[#FF7A59] px-2.5 py-0.5 rounded-full border border-[#D4AF37]/40"
                         >
                           {clue}
                         </span>
@@ -694,31 +718,31 @@ export default function ClookPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => setActiveTab("mathlab")}
-                      className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 inline-flex items-center gap-1.5"
+                      className="px-3 py-2 rounded-xl bg-[#2D204E] hover:bg-stone-200 text-xs font-bold text-[#E4E1F5] inline-flex items-center gap-1.5"
                     >
-                      <FlaskConical className="w-3.5 h-3.5 text-[#7B1113]" />
+                      <FlaskConical className="w-3.5 h-3.5 text-[#FF7A59]" />
                       See Math
                     </button>
                     <button
                       onClick={handleResetClues}
-                      className="px-3 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-xs font-bold text-stone-600"
+                      className="px-3 py-2 rounded-xl border border-[rgba(123,140,222,0.3)] hover:bg-[#1B1233] text-xs font-bold text-[#C8C3E0]"
                     >
                       Clear
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="bg-white border border-stone-200 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="bg-[#23183F] border border-[rgba(123,140,222,0.22)] rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-extrabold text-[#1F191A]">
+                    <h3 className="text-base font-extrabold text-[#F8F7FF]">
                       Recently Turned-In Campus Items
                     </h3>
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-[#B6B0D2]">
                       Showing {finderResults.length} item(s). Select clues on the left to rank
                       the best matches.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-600 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#C8C3E0] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={showClaimedItems}
@@ -731,7 +755,7 @@ export default function ClookPage() {
               )}
 
               {isLoading ? (
-                <div className="bg-white rounded-3xl border border-stone-200 p-12 text-center text-stone-500 text-sm">
+                <div className="bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] p-12 text-center text-[#B6B0D2] text-sm">
                   Loading campus items...
                 </div>
               ) : (
@@ -739,12 +763,12 @@ export default function ClookPage() {
                   {finderResults.map(({ item, mathResult }) => (
                     <article
                       key={item.id}
-                      className={`bg-white rounded-3xl border transition-all overflow-hidden ${
+                      className={`bg-[#23183F] rounded-3xl border transition-all overflow-hidden ${
                         item.claimedStatus
-                          ? "border-stone-200 opacity-70"
+                          ? "border-[rgba(123,140,222,0.22)] opacity-70"
                           : mathResult && mathResult.percentage >= 75
                           ? "border-emerald-300 shadow-md"
-                          : "border-stone-200 hover:border-[#7B1113]/35 shadow-xs"
+                          : "border-[rgba(123,140,222,0.22)] border-[rgba(123,140,222,0.22)] shadow-xs"
                       }`}
                     >
                       <div className="p-5 flex flex-col sm:flex-row gap-4">
@@ -759,7 +783,7 @@ export default function ClookPage() {
                           ) : (
                             <div className="flex flex-col items-center gap-1">
                               {renderItemIcon(item.type)}
-                              <span className="text-[10px] font-bold uppercase text-stone-500">
+                              <span className="text-[10px] font-bold uppercase text-[#B6B0D2]">
                                 {item.type}
                               </span>
                             </div>
@@ -771,16 +795,16 @@ export default function ClookPage() {
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <h4 className="text-base font-extrabold text-[#1F191A]">
+                                <h4 className="text-base font-extrabold text-[#F8F7FF]">
                                   {item.title}
                                 </h4>
                                 {item.claimedStatus && (
-                                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-stone-200 text-stone-700">
+                                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-stone-200 text-[#E4E1F5]">
                                     Returned
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-stone-500 mt-0.5">
+                              <p className="text-xs text-[#B6B0D2] mt-0.5">
                                 {item.brandDescription}
                               </p>
                             </div>
@@ -798,15 +822,15 @@ export default function ClookPage() {
                                   key={m.id}
                                   className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
                                 >
-                                  ✓ {m.id}
+                                  âœ“ {m.id}
                                 </span>
                               ))}
                             </div>
                           )}
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-stone-600">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-[#C8C3E0]">
                             <div className="flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-[#7B1113] shrink-0" />
+                              <MapPin className="w-3.5 h-3.5 text-[#FF7A59] shrink-0" />
                               <span className="truncate">
                                 <strong>Found:</strong> {item.location}
                               </span>
@@ -820,7 +844,7 @@ export default function ClookPage() {
                             <div className="flex items-center gap-1.5">
                               <Tag className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                               <span className="truncate">
-                                <strong>Brand:</strong> {item.brand || "Generic"} •{" "}
+                                <strong>Brand:</strong> {item.brand || "Generic"} â€¢{" "}
                                 {item.marks}
                               </span>
                             </div>
@@ -839,9 +863,9 @@ export default function ClookPage() {
                                 setPasscodeInput("");
                                 setClaimError("");
                               }}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-stone-200/70 border border-stone-300 text-xs font-bold text-[#1F191A] transition-colors"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#160F29] hover:bg-stone-200/70 border border-[rgba(123,140,222,0.3)] text-xs font-bold text-[#F8F7FF] transition-colors"
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#7B1113]" />
+                              <Eye className="w-3.5 h-3.5 text-[#FF7A59]" />
                               How to Claim
                             </button>
                           </div>
@@ -860,7 +884,7 @@ export default function ClookPage() {
         {/* ----------------------------------------------------------------- */}
         {activeTab === "board" && (
           <div className="space-y-5">
-            <div className="bg-white rounded-3xl border border-stone-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="relative flex-1 max-w-md">
                 <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -868,10 +892,10 @@ export default function ClookPage() {
                   placeholder="Quick search (e.g. Aquaflask, Casio, Library, payong)..."
                   value={boardSearchText}
                   onChange={(e) => setBoardSearchText(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[rgba(123,140,222,0.22)] bg-[#160F29] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                 />
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-600 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#C8C3E0] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showClaimedItems}
@@ -886,7 +910,7 @@ export default function ClookPage() {
               {boardItems.map((item) => (
                 <article
                   key={item.id}
-                  className={`bg-white rounded-3xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:border-[#7B1113]/40 transition-all ${
+                  className={`bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] p-5 flex flex-col justify-between shadow-xs clook-hover-glow transition-all ${
                     item.claimedStatus ? "opacity-65" : ""
                   }`}
                 >
@@ -895,21 +919,21 @@ export default function ClookPage() {
                       <div className="w-12 h-12 rounded-2xl bg-red-50 border border-amber-200/70 flex items-center justify-center shrink-0">
                         {renderItemIcon(item.type)}
                       </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-600">
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#2D204E] text-[#C8C3E0]">
                         {item.dateFound}
                       </span>
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-base text-[#1F191A] leading-snug">
+                      <h4 className="font-extrabold text-base text-[#F8F7FF] leading-snug">
                         {item.title}
                       </h4>
-                      <p className="text-xs text-stone-500 mt-1 line-clamp-2">
+                      <p className="text-xs text-[#B6B0D2] mt-1 line-clamp-2">
                         {item.brandDescription}
                       </p>
                     </div>
-                    <div className="space-y-1 text-xs text-stone-600 pt-1">
+                    <div className="space-y-1 text-xs text-[#C8C3E0] pt-1">
                       <div className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#7B1113] shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-[#FF7A59] shrink-0" />
                         <span className="truncate">{item.location}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -925,7 +949,7 @@ export default function ClookPage() {
                       setPasscodeInput("");
                       setClaimError("");
                     }}
-                    className="mt-4 w-full py-2.5 rounded-xl bg-[#FAF8F5] hover:bg-[#7B1113] hover:text-white border border-stone-200 text-xs font-bold text-[#1F191A] transition-colors"
+                    className="mt-4 w-full py-2.5 rounded-xl bg-[#160F29] hover:bg-gradient-to-r from-[#FF5275] to-[#FF7A59] hover:text-white border border-[rgba(123,140,222,0.22)] text-xs font-bold text-[#F8F7FF] transition-colors"
                   >
                     {item.claimedStatus ? "View Claim Record" : "View Claim Details"}
                   </button>
@@ -939,22 +963,22 @@ export default function ClookPage() {
         {/* TAB 3: REPORT FOUND ITEM (SIMPLE & PRIVACY-SAFE)                  */}
         {/* ----------------------------------------------------------------- */}
         {activeTab === "report" && (
-          <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden">
-            <div className="bg-stone-50 px-6 py-5 border-b border-stone-200 flex items-center justify-between">
+          <div className="max-w-3xl mx-auto bg-[#23183F] rounded-3xl shadow-sm border border-[rgba(123,140,222,0.22)] overflow-hidden">
+            <div className="bg-[#1B1233] px-6 py-5 border-b border-[rgba(123,140,222,0.22)] flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-extrabold text-[#7B1113]">
+                <h3 className="text-lg font-extrabold text-[#FF7A59]">
                   Report a Found Item on Clook
                 </h3>
-                <p className="text-xs text-stone-500 mt-0.5">
+                <p className="text-xs text-[#B6B0D2] mt-0.5">
                   Help return a classmate&apos;s belongings. Please omit personal names or ID
                   numbers (RA 10173).
                 </p>
               </div>
               <button
                 onClick={() => setActiveTab("finder")}
-                className="text-xs font-bold text-stone-500 hover:text-[#7B1113]"
+                className="text-xs font-bold text-[#B6B0D2] hover:text-[#FF7A59]"
               >
-                ← Back
+                â† Back
               </button>
             </div>
 
@@ -974,7 +998,7 @@ export default function ClookPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Item Title *
                   </label>
                   <input
@@ -985,12 +1009,12 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, title: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Category
                   </label>
                   <select
@@ -998,7 +1022,7 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, type: e.target.value })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm bg-[#23183F] focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   >
                     {featuresByGroup.Type.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -1009,7 +1033,7 @@ export default function ClookPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Color
                   </label>
                   <select
@@ -1017,7 +1041,7 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, color: e.target.value })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm bg-[#23183F] focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   >
                     {featuresByGroup.Color.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -1028,7 +1052,7 @@ export default function ClookPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Brand
                   </label>
                   <select
@@ -1036,7 +1060,7 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, brand: e.target.value })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm bg-[#23183F] focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   >
                     {featuresByGroup.Brand.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -1047,7 +1071,7 @@ export default function ClookPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Campus Building / Area
                   </label>
                   <select
@@ -1058,7 +1082,7 @@ export default function ClookPage() {
                         locationCategory: e.target.value
                       })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm bg-[#23183F] focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   >
                     {featuresByGroup.Location.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -1069,7 +1093,7 @@ export default function ClookPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Exact Spot Found *
                   </label>
                   <input
@@ -1080,12 +1104,12 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, location: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
 
-                <div className="sm:col-span-2 bg-[#FAF8F5] border border-stone-200 rounded-2xl p-4 space-y-2.5">
-                  <div className="text-xs font-bold uppercase text-stone-600">
+                <div className="sm:col-span-2 bg-[#160F29] border border-[rgba(123,140,222,0.22)] rounded-2xl p-4 space-y-2.5">
+                  <div className="text-xs font-bold uppercase text-[#C8C3E0]">
                     Visible Marks (Optional)
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1098,11 +1122,11 @@ export default function ClookPage() {
                           onClick={() => handleToggleReportMark(mark.id)}
                           className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
                             active
-                              ? "bg-[#7B1113] text-white border-[#7B1113]"
-                              : "bg-white text-stone-700 border-stone-300 hover:bg-stone-100"
+                              ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white border-[#7B1113]"
+                              : "bg-[#23183F] text-[#E4E1F5] border-[rgba(123,140,222,0.3)] hover:bg-[#2D204E]"
                           }`}
                         >
-                          {active ? "✓ " : "+ "}
+                          {active ? "âœ“ " : "+ "}
                           {mark.id}
                         </button>
                       );
@@ -1115,12 +1139,12 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, marksNote: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm bg-[#23183F] focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Turned Over At (Claim Desk)
                   </label>
                   <input
@@ -1129,12 +1153,12 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, claimLocation: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] mb-1">
                     Date Found
                   </label>
                   <input
@@ -1143,7 +1167,7 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, dateFound: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
               </div>
@@ -1152,14 +1176,14 @@ export default function ClookPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("finder")}
-                  className="px-4 py-2.5 rounded-xl border border-stone-300 text-sm font-bold text-stone-600 hover:bg-stone-100"
+                  className="px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] text-sm font-bold text-[#C8C3E0] hover:bg-[#2D204E]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingReport}
-                  className="px-6 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-sm font-extrabold shadow-sm"
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF5275] to-[#FF7A59] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-sm font-extrabold shadow-sm"
                 >
                   {isSubmittingReport ? "Posting..." : "Post Found Item"}
                 </button>
@@ -1178,14 +1202,14 @@ export default function ClookPage() {
               <div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#D4AF37] mb-2">
                   <FlaskConical className="w-4 h-4" />
-                  Linear Algebra with Software Simulation • Under the Hood
+                  Linear Algebra with Software Simulation â€¢ Under the Hood
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                   Clook Linear Algebra Math Lab
                 </h2>
-                <p className="text-sm text-stone-300 mt-1.5 max-w-2xl">
+                <p className="text-sm text-stone-300 mt-1.5 flex-1 min-w-0 max-w-xl">
                   All vectors, matrices, rarity weights, and Cosine Similarity formulas are
-                  isolated here for grading and transparency—keeping the main student app
+                  isolated here for grading and transparencyâ€”keeping the main student app
                   clean and easy to use.
                 </p>
               </div>
@@ -1193,14 +1217,14 @@ export default function ClookPage() {
               <div className="flex flex-wrap gap-2.5 shrink-0">
                 <button
                   onClick={() => setIsMatrixModalOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#c59f2c] text-[#1F191A] font-extrabold text-xs sm:text-sm inline-flex items-center gap-2"
+                  className="px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#c59f2c] text-[#F8F7FF] font-extrabold text-xs sm:text-sm inline-flex items-center gap-2"
                 >
                   <Grid3X3 className="w-4 h-4" />
-                  Open Matrix Inspector ({unclaimedCount} × {VECTOR_DIMENSION})
+                  Open Matrix Inspector ({unclaimedCount} Ã— {VECTOR_DIMENSION})
                 </button>
                 <button
                   onClick={handleLoadDefenseSample}
-                  className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[#23183F]/10 hover:bg-[#23183F]/20 border border-white/20 text-white font-bold text-xs sm:text-sm"
                 >
                   Load Defense Test Query
                 </button>
@@ -1209,40 +1233,40 @@ export default function ClookPage() {
 
             {/* Formulas & Controls Row */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-2">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113]">
+              <div className="bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] p-5 space-y-2">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF7A59]">
                   1. Vector Space &amp; Matrix Scoring
                 </div>
-                <div className="font-mono text-sm font-bold text-stone-900 bg-[#FAF8F5] px-3 py-2 rounded-xl border border-stone-200">
-                  s = F̂ · q̂
+                <div className="font-mono text-sm font-bold text-[#F8F7FF] bg-[#160F29] px-3 py-2 rounded-xl border border-[rgba(123,140,222,0.22)]">
+                  s = FÌ‚ Â· qÌ‚
                 </div>
-                <p className="text-xs text-stone-600 leading-relaxed">
+                <p className="text-xs text-[#C8C3E0] leading-relaxed">
                   Every item is encoded in <strong>{VECTOR_DIMENSION} dimensions</strong>{" "}
                   (Type, Color, Marks, Location, Brand). All {unclaimedCount} unclaimed items
-                  form Matrix <strong>F</strong>, row-normalized to <strong>F̂</strong> and
-                  multiplied by <strong>q̂</strong> using manual JavaScript loops.
+                  form Matrix <strong>F</strong>, row-normalized to <strong>FÌ‚</strong> and
+                  multiplied by <strong>qÌ‚</strong> using manual JavaScript loops.
                 </p>
               </div>
 
-              <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-2">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113]">
+              <div className="bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] p-5 space-y-2">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF7A59]">
                   2. Dynamic IDF Rarity Weighting
                 </div>
-                <div className="font-mono text-xs sm:text-sm font-bold text-stone-900 bg-[#FAF8F5] px-3 py-2 rounded-xl border border-stone-200">
-                  wⱼ = ln((N + 1) / (nⱼ + 1)) + 1
+                <div className="font-mono text-xs sm:text-sm font-bold text-[#F8F7FF] bg-[#160F29] px-3 py-2 rounded-xl border border-[rgba(123,140,222,0.22)]">
+                  wâ±¼ = ln((N + 1) / (nâ±¼ + 1)) + 1
                 </div>
-                <p className="text-xs text-stone-600 leading-relaxed">
+                <p className="text-xs text-[#C8C3E0] leading-relaxed">
                   With <strong>N = {rarityStats.N}</strong> active items, rarer clues receive
                   higher weights. Weighted similarity uses{" "}
                   <code className="font-mono font-bold">
-                    Σ(wⱼqⱼfⱼ) / (√Σ(wⱼqⱼ²)·√Σ(wⱼfⱼ²))
+                    Î£(wâ±¼qâ±¼fâ±¼) / (âˆšÎ£(wâ±¼qâ±¼Â²)Â·âˆšÎ£(wâ±¼fâ±¼Â²))
                   </code>
                   .
                 </p>
               </div>
 
-              <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-3">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113] flex items-center gap-1.5">
+              <div className="bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] p-5 space-y-3">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF7A59] flex items-center gap-1.5">
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   3. Active Math Mode
                 </div>
@@ -1251,8 +1275,8 @@ export default function ClookPage() {
                     onClick={() => setScoringMode("basic")}
                     className={`py-2 px-3 rounded-xl text-xs font-extrabold border ${
                       scoringMode === "basic"
-                        ? "bg-[#7B1113] text-white border-[#7B1113]"
-                        : "bg-stone-50 text-stone-700 border-stone-200"
+                        ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white border-[#7B1113]"
+                        : "bg-[#1B1233] text-[#E4E1F5] border-[rgba(123,140,222,0.22)]"
                     }`}
                   >
                     Basic (Unweighted)
@@ -1261,8 +1285,8 @@ export default function ClookPage() {
                     onClick={() => setScoringMode("weighted")}
                     className={`py-2 px-3 rounded-xl text-xs font-extrabold border ${
                       scoringMode === "weighted"
-                        ? "bg-[#7B1113] text-white border-[#7B1113]"
-                        : "bg-stone-50 text-stone-700 border-stone-200"
+                        ? "bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white border-[#7B1113]"
+                        : "bg-[#1B1233] text-[#E4E1F5] border-[rgba(123,140,222,0.22)]"
                     }`}
                   >
                     Weighted (IDF)
@@ -1275,13 +1299,13 @@ export default function ClookPage() {
             </div>
 
             {/* Live Computations Table */}
-            <div className="bg-white rounded-3xl border border-stone-200 overflow-hidden shadow-xs">
-              <div className="px-6 py-4 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-[#23183F] rounded-3xl border border-[rgba(123,140,222,0.22)] overflow-hidden shadow-xs">
+              <div className="px-6 py-4 bg-[#1B1233] border-b border-[rgba(123,140,222,0.22)] flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-extrabold text-[#1F191A]">
+                  <h3 className="text-sm font-extrabold text-[#F8F7FF]">
                     Live Vector Computation Results ({scoringMode === "weighted" ? "IDF Weighted" : "Basic Cosine"})
                   </h3>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-[#B6B0D2]">
                     Click &ldquo;View Full Proof&rdquo; on any row to inspect the complete
                     dot product, norms, and copyable exam breakdown.
                   </p>
@@ -1290,14 +1314,14 @@ export default function ClookPage() {
 
               {!mathLabQuery ? (
                 <div className="p-10 text-center space-y-3">
-                  <p className="text-sm text-stone-600">
+                  <p className="text-sm text-[#C8C3E0]">
                     No active query vector yet. Select clues on the{" "}
                     <strong>Find Item</strong> tab or click below to load the standard test
                     query.
                   </p>
                   <button
                     onClick={handleLoadDefenseSample}
-                    className="px-5 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] text-white text-xs font-extrabold"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF5275] to-[#FF7A59] hover:bg-[#5e0c0e] text-white text-xs font-extrabold"
                   >
                     Load Query: Tumbler + Black + Stickers + Main Library + Aquaflask
                   </button>
@@ -1305,34 +1329,34 @@ export default function ClookPage() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left border-collapse">
-                    <thead className="bg-stone-100 text-stone-600 font-bold uppercase">
+                    <thead className="bg-[#2D204E] text-[#C8C3E0] font-bold uppercase">
                       <tr>
                         <th className="py-3 px-4 border-b">Rank</th>
                         <th className="py-3 px-4 border-b">Item Title</th>
                         <th className="py-3 px-3 border-b text-right">Dot Product</th>
-                        <th className="py-3 px-3 border-b text-right">‖q‖ × ‖f‖</th>
-                        <th className="py-3 px-3 border-b text-right">cos(θ)</th>
+                        <th className="py-3 px-3 border-b text-right">â€–qâ€– Ã— â€–fâ€–</th>
+                        <th className="py-3 px-3 border-b text-right">cos(Î¸)</th>
                         <th className="py-3 px-4 border-b text-right">Match %</th>
                         <th className="py-3 px-4 border-b text-right">Proof</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 font-mono">
                       {mathLabResults.map(({ item, mathResult }, idx) => (
-                        <tr key={item.id} className="hover:bg-stone-50">
+                        <tr key={item.id} className="hover:bg-[#1B1233]">
                           <td className="py-3 px-4 font-bold text-stone-400">#{idx + 1}</td>
-                          <td className="py-3 px-4 font-sans font-bold text-stone-800">
+                          <td className="py-3 px-4 font-sans font-bold text-[#F0ECFF]">
                             {item.title}
                           </td>
                           <td className="py-3 px-3 text-right">
                             {mathResult.dotProduct.toFixed(4)}
                           </td>
-                          <td className="py-3 px-3 text-right text-stone-500">
+                          <td className="py-3 px-3 text-right text-[#B6B0D2]">
                             {mathResult.denominator.toFixed(4)}
                           </td>
                           <td className="py-3 px-3 text-right font-semibold">
                             {mathResult.score.toFixed(4)}
                           </td>
-                          <td className="py-3 px-4 text-right font-extrabold text-[#7B1113]">
+                          <td className="py-3 px-4 text-right font-extrabold text-[#FF7A59]">
                             {mathResult.percentage.toFixed(1)}%
                           </td>
                           <td className="py-3 px-4 text-right font-sans">
@@ -1344,7 +1368,7 @@ export default function ClookPage() {
                                   mathResult
                                 })
                               }
-                              className="px-3 py-1.5 rounded-lg bg-[#7B1113] hover:bg-[#5e0c0e] text-white text-xs font-bold"
+                              className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#FF5275] to-[#FF7A59] hover:bg-[#5e0c0e] text-white text-xs font-bold"
                             >
                               View Full Proof
                             </button>
@@ -1363,13 +1387,13 @@ export default function ClookPage() {
       {/* =================================================================== */}
       {/* FOOTER                                                              */}
       {/* =================================================================== */}
-      <footer className="bg-white border-t border-stone-200 py-5 px-4 text-xs text-stone-500">
+      <footer className="bg-[#23183F] border-t border-[rgba(123,140,222,0.22)] py-5 px-4 text-xs text-[#B6B0D2]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
-            <strong className="text-[#7B1113]">{BRAND.name}</strong> — {BRAND.tagline}
+            <strong className="text-[#FF7A59]">{BRAND.name}</strong> â€” {BRAND.tagline}
           </div>
           <div>
-            Campus Lost &amp; Found • Group 4 • Privacy-Safe Demo (RA 10173)
+            Campus Lost &amp; Found â€¢ Group 4 â€¢ Privacy-Safe Demo (RA 10173)
           </div>
         </div>
       </footer>
@@ -1400,33 +1424,33 @@ export default function ClookPage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg overflow-hidden">
-            <div className="bg-[#7B1113] text-white px-6 py-4 flex items-center justify-between">
+          <div className="bg-[#23183F] rounded-3xl shadow-2xl border border-[rgba(123,140,222,0.22)] w-full max-w-lg overflow-hidden">
+            <div className="bg-gradient-to-r from-[#FF5275] to-[#FF7A59] text-white px-6 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-base">Claim Details</h3>
               <button
                 onClick={() => setClaimModalItem(null)}
-                className="p-1 rounded-lg hover:bg-white/15"
+                className="p-1 rounded-lg hover:bg-[#23183F]/15"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-sm text-stone-700">
+            <div className="p-6 space-y-4 text-sm text-[#E4E1F5]">
               <div>
-                <h4 className="font-extrabold text-lg text-[#1F191A]">
+                <h4 className="font-extrabold text-lg text-[#F8F7FF]">
                   {claimModalItem.title}
                 </h4>
-                <p className="text-xs text-stone-500 mt-0.5">
+                <p className="text-xs text-[#B6B0D2] mt-0.5">
                   {claimModalItem.brandDescription}
                 </p>
               </div>
 
               <div className="bg-amber-50/90 border border-[#D4AF37]/50 rounded-2xl p-4 space-y-2 text-xs">
                 <div>
-                  <span className="font-bold text-[#7B1113] uppercase">
+                  <span className="font-bold text-[#FF7A59] uppercase">
                     Where to Claim:
                   </span>
-                  <div className="text-sm font-extrabold text-[#1F191A] mt-0.5">
+                  <div className="text-sm font-extrabold text-[#F8F7FF] mt-0.5">
                     {claimModalItem.claimLocation}
                   </div>
                 </div>
@@ -1439,7 +1463,7 @@ export default function ClookPage() {
                 <div>
                   <strong>Visible Marks:</strong> {claimModalItem.marks}
                 </div>
-                <p className="pt-2 border-t border-amber-200 text-stone-600">
+                <p className="pt-2 border-t border-amber-200 text-[#C8C3E0]">
                   Bring your University ID and be ready to describe specific details of the
                   item to the officer on duty.
                 </p>
@@ -1453,10 +1477,10 @@ export default function ClookPage() {
               ) : (
                 <form
                   onSubmit={handleConfirmClaim}
-                  className="bg-[#FAF8F5] border border-stone-200 rounded-2xl p-4 space-y-3"
+                  className="bg-[#160F29] border border-[rgba(123,140,222,0.22)] rounded-2xl p-4 space-y-3"
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
-                    <Lock className="w-3.5 h-3.5 text-[#7B1113]" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#F0ECFF]">
+                    <Lock className="w-3.5 h-3.5 text-[#FF7A59]" />
                     Guard / Officer Action: Mark as Returned
                   </div>
                   <div className="flex gap-2">
@@ -1468,12 +1492,12 @@ export default function ClookPage() {
                         setPasscodeInput(e.target.value);
                         setClaimError("");
                       }}
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-stone-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                      className="flex-1 px-3.5 py-2 rounded-xl border border-[rgba(123,140,222,0.3)] text-xs bg-[#23183F] focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                     />
                     <button
                       type="submit"
                       disabled={isClaiming}
-                      className="px-4 py-2 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-xs font-bold"
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF5275] to-[#FF7A59] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-xs font-bold"
                     >
                       {isClaiming ? "Checking..." : "Confirm"}
                     </button>
