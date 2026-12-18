@@ -3,286 +3,272 @@
 import React, { useState } from "react";
 import { X, Grid3X3, Info } from "lucide-react";
 import {
-  FEATURE_META,
-  WEIGHT_MATRIX_9X9,
-  buildFeatureMatrix
+  FEATURE_VOCABULARY,
+  buildFeatureMatrix,
+  computeRarityWeights,
+  normalizeMatrixRows
 } from "../lib/linearAlgebra";
 
-export default function MatrixViewModal({ isOpen, onClose, items, queryVector }) {
-  const [activeMatrixTab, setActiveMatrixTab] = useState("matrixF");
+export default function MatrixViewModal({
+  isOpen,
+  onClose,
+  items,
+  queryVector,
+  scoringMode
+}) {
+  const [activeTab, setActiveTab] = useState("matrixF");
 
   if (!isOpen) return null;
 
-  const { rows, cols, matrix, labels } = buildFeatureMatrix(items);
+  const { rows, cols, matrix, labels } = buildFeatureMatrix(items, true);
+  const normalizedF = normalizeMatrixRows(matrix);
+  const rarity = computeRarityWeights(items);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F191A]/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-[#FAF8F5] rounded-3xl shadow-2xl border border-stone-200 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#7B1113] text-white px-6 py-4 flex items-center justify-between">
+        <div className="bg-[#7B1113] text-white px-6 py-4 flex items-center justify-between border-b-4 border-[#D4AF37]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#D4AF37]">
+            <div className="p-2 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#D4AF37]">
               <Grid3X3 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold tracking-tight">
-                Linear Algebra Matrix Representation
+              <h2 className="text-lg font-extrabold tracking-tight">
+                Clook Math Lab — Matrix Inspector ({rows} × {cols})
               </h2>
               <p className="text-xs text-red-100">
-                Active Unclaimed Dataset Matrix <strong>F</strong> ({rows} × {cols}) &amp;
-                Diagonal Weight Matrix <strong>W</strong> (9 × 9)
+                Active Mode:{" "}
+                <strong className="text-[#D4AF37]">
+                  {scoringMode === "weighted"
+                    ? "Weighted (IDF Rarity)"
+                    : "Basic (Unweighted)"}
+                </strong>{" "}
+                • Scoring Operation: <strong>s = F̂ · q̂</strong>
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
-            aria-label="Close Matrix View"
+            className="p-1.5 rounded-xl hover:bg-white/15 transition-colors"
+            aria-label="Close Matrix Inspector"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Sub-Tabs */}
-        <div className="px-6 pt-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-2">
+        <div className="px-6 pt-4 bg-white border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => setActiveMatrixTab("matrixF")}
-              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg border-b-2 transition-colors ${
-                activeMatrixTab === "matrixF"
-                  ? "border-[#7B1113] text-[#7B1113] bg-white"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
+              onClick={() => setActiveTab("matrixF")}
+              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl border-b-2 transition-colors ${
+                activeTab === "matrixF"
+                  ? "border-[#7B1113] text-[#7B1113] bg-[#FAF8F5]"
+                  : "border-transparent text-stone-500 hover:text-stone-900"
               }`}
             >
-              Found Items Matrix [ F ] ({rows} × {cols})
+              Binary Matrix [ F ] ({rows} × {cols})
             </button>
             <button
-              onClick={() => setActiveMatrixTab("matrixW")}
-              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg border-b-2 transition-colors ${
-                activeMatrixTab === "matrixW"
-                  ? "border-[#7B1113] text-[#7B1113] bg-white"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
+              onClick={() => setActiveTab("normalizedF")}
+              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl border-b-2 transition-colors ${
+                activeTab === "normalizedF"
+                  ? "border-[#7B1113] text-[#7B1113] bg-[#FAF8F5]"
+                  : "border-transparent text-stone-500 hover:text-stone-900"
               }`}
             >
-              Diagonal Weight Matrix [ W ] (9 × 9)
+              Row-Normalized [ F̂ ]
+            </button>
+            <button
+              onClick={() => setActiveTab("weights")}
+              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-t-xl border-b-2 transition-colors ${
+                activeTab === "weights"
+                  ? "border-[#7B1113] text-[#7B1113] bg-[#FAF8F5]"
+                  : "border-transparent text-stone-500 hover:text-stone-900"
+              }`}
+            >
+              IDF Rarity Weights [ W ]
             </button>
           </div>
-          <div className="text-xs text-slate-500 pb-2">
-            Dimensions: <span className="font-mono font-bold text-[#7B1113]">m = {rows}</span>{" "}
-            unclaimed rows, <span className="font-mono font-bold text-[#7B1113]">n = 9</span>{" "}
-            features
+          <div className="text-xs text-stone-500 pb-2">
+            Scroll sideways to view all {cols} feature columns
           </div>
         </div>
 
         {/* Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
-          {activeMatrixTab === "matrixF" ? (
+          {activeTab === "weights" ? (
             <>
-              <div className="bg-amber-50/70 border border-[#D4AF37]/40 rounded-xl p-3.5 text-xs text-slate-700 flex items-start gap-2.5">
+              <div className="bg-amber-50/90 border border-[#D4AF37]/50 rounded-2xl p-4 text-xs text-stone-700 flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-[#7B1113] shrink-0 mt-0.5" />
                 <div>
-                  Each row <strong>f<sub>i</sub></strong> in Matrix <strong>F</strong>{" "}
-                  represents one unclaimed campus item encoded as a binary vector in{" "}
-                  <code className="font-mono font-bold">{"{0, 1}^9"}</code>. When you report a
-                  new found item, a new row is appended to <strong>F</strong>.
+                  Each feature&apos;s rarity weight is computed dynamically from the{" "}
+                  <strong>N = {rarity.N}</strong> active unclaimed items using{" "}
+                  <code className="font-mono font-bold text-[#7B1113]">
+                    wⱼ = ln((N + 1) / (nⱼ + 1)) + 1
+                  </code>
+                  . Rare clues (smaller <strong>nⱼ</strong>) automatically carry higher weight
+                  than common campus items.
                 </div>
               </div>
 
-              {/* Matrix F Bracket Display */}
-              <div className="overflow-x-auto pb-2">
-                <div className="inline-block min-w-full">
-                  <div className="flex items-stretch">
-                    {/* Left Label: F = */}
-                    <div className="flex items-center pr-3 font-mono font-extrabold text-xl text-[#7B1113] shrink-0">
-                      F =
-                    </div>
+              <div className="overflow-x-auto bg-white border border-stone-200 rounded-2xl shadow-sm">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="bg-stone-100 text-stone-700 font-semibold">
+                    <tr>
+                      <th className="py-2.5 px-3 border-b">Idx</th>
+                      <th className="py-2.5 px-3 border-b">Group</th>
+                      <th className="py-2.5 px-3 border-b">Feature Label</th>
+                      <th className="py-2.5 px-3 border-b text-center">Frequency (nⱼ / N)</th>
+                      <th className="py-2.5 px-3 border-b text-right">IDF Weight (wⱼ)</th>
+                      <th className="py-2.5 px-3 border-b text-right">√wⱼ (S_w diagonal)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 font-mono">
+                    {FEATURE_VOCABULARY.map((feat) => (
+                      <tr key={feat.id} className="hover:bg-stone-50">
+                        <td className="py-2 px-3 text-stone-400">[{feat.index}]</td>
+                        <td className="py-2 px-3 font-sans font-semibold text-stone-500">
+                          {feat.group}
+                        </td>
+                        <td className="py-2 px-3 font-sans font-bold text-stone-800">
+                          {feat.id}
+                        </td>
+                        <td className="py-2 px-3 text-center text-stone-600">
+                          {rarity.counts[feat.index]} / {rarity.N}
+                        </td>
+                        <td className="py-2 px-3 text-right font-extrabold text-[#7B1113]">
+                          {rarity.weights[feat.index].toFixed(4)}
+                        </td>
+                        <td className="py-2 px-3 text-right text-stone-600">
+                          {rarity.sqrtWeights[feat.index].toFixed(4)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="bg-amber-50/90 border border-[#D4AF37]/50 rounded-2xl p-4 text-xs text-stone-700 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#7B1113] shrink-0 mt-0.5" />
+                <div>
+                  {activeTab === "matrixF"
+                    ? `Binary Matrix F stacks all ${rows} unclaimed found items as rows across ${cols} standardized features (1 = feature present, 0 = absent).`
+                    : `Row-Normalized Matrix F̂ divides each row by its Euclidean L2 norm so every row has unit length (‖f̂ᵢ‖ = 1). One matrix-vector multiplication (F̂ · q̂) scores all ${rows} items simultaneously.`}
+                </div>
+              </div>
 
-                    {/* Left Mathematical Bracket */}
-                    <div className="w-3 border-l-4 border-t-4 border-b-4 border-slate-800 rounded-l-md shrink-0" />
-
-                    {/* Matrix Grid */}
-                    <div className="px-2 py-2 flex-1">
-                      <table className="w-full text-xs font-mono border-collapse">
-                        <thead>
-                          {/* Group Header Row */}
-                          <tr className="text-[10px] font-sans uppercase tracking-wider text-slate-500">
-                            <th className="py-1 px-2 text-left">Item Row (fᵢ)</th>
+              <div className="overflow-x-auto bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
+                <div className="inline-flex items-stretch min-w-full">
+                  <div className="flex items-center pr-3 font-mono font-extrabold text-lg text-[#7B1113] shrink-0">
+                    {activeTab === "matrixF" ? "F =" : "F̂ ="}
+                  </div>
+                  <div className="w-2.5 border-l-4 border-t-4 border-b-4 border-stone-800 rounded-l-md shrink-0" />
+                  <div className="px-2 py-1 flex-1">
+                    <table className="w-full text-[11px] font-mono border-collapse">
+                      <thead>
+                        <tr className="border-b-2 border-stone-200 text-stone-700">
+                          <th className="py-2 px-2 text-left font-sans font-semibold sticky left-0 bg-white">
+                            Item Row
+                          </th>
+                          {FEATURE_VOCABULARY.map((feat) => (
                             <th
-                              colSpan={4}
-                              className="py-1 px-1 text-center bg-red-50 text-[#7B1113] rounded-t"
+                              key={feat.index}
+                              title={`${feat.group}: ${feat.label}`}
+                              className="py-1.5 px-1.5 text-center font-bold"
                             >
-                              Item Type (w=3.5)
+                              <div>{feat.index}</div>
+                              <div className="text-[9px] font-sans font-normal text-stone-500">
+                                {feat.shortLabel}
+                              </div>
                             </th>
-                            <th
-                              colSpan={2}
-                              className="py-1 px-1 text-center bg-amber-50 text-amber-800"
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100">
+                        {matrix.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={cols + 1}
+                              className="py-8 text-center font-sans text-stone-500"
                             >
-                              Color (w=1.5)
-                            </th>
-                            <th className="py-1 px-1 text-center bg-emerald-50 text-emerald-800">
-                              Mark (2.0)
-                            </th>
-                            <th
-                              colSpan={2}
-                              className="py-1 px-1 text-center bg-blue-50 text-blue-800 rounded-t"
-                            >
-                              Loc (w=1.0)
-                            </th>
+                              No unclaimed items currently in Matrix F.
+                            </td>
                           </tr>
-                          {/* Column Labels */}
-                          <tr className="border-b-2 border-slate-200 text-slate-700">
-                            <th className="py-2 px-2 text-left font-sans font-semibold">
-                              Row Label
-                            </th>
-                            {FEATURE_META.map((feat) => (
-                              <th
-                                key={feat.index}
-                                title={feat.label}
-                                className="py-2 px-2 text-center font-bold"
-                              >
-                                <div>c{feat.index}</div>
-                                <div className="text-[10px] font-sans font-normal text-slate-500">
-                                  {feat.shortLabel}
-                                </div>
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {matrix.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={10}
-                                className="py-8 text-center font-sans text-slate-500"
-                              >
-                                Matrix F is currently empty (all items have been claimed).
-                              </td>
-                            </tr>
-                          ) : (
-                            matrix.map((rowVec, rowIdx) => (
-                              <tr key={rowIdx} className="hover:bg-slate-50">
-                                <td className="py-2 px-2 font-sans text-slate-700 max-w-[210px] truncate">
+                        ) : (
+                          (activeTab === "matrixF" ? matrix : normalizedF).map(
+                            (rowVec, rowIdx) => (
+                              <tr key={rowIdx} className="hover:bg-stone-50">
+                                <td className="py-1.5 px-2 font-sans text-stone-700 max-w-[190px] truncate sticky left-0 bg-white">
                                   <span className="font-mono font-bold text-[#7B1113] mr-1.5">
                                     f{rowIdx + 1}
                                   </span>
                                   <span title={labels[rowIdx]}>{labels[rowIdx]}</span>
                                 </td>
                                 {rowVec.map((val, colIdx) => (
-                                  <td key={colIdx} className="py-1.5 px-2 text-center">
-                                    <span
-                                      className={`inline-flex items-center justify-center w-6 h-6 rounded-md font-bold ${
-                                        val === 1
-                                          ? "bg-[#7B1113] text-[#D4AF37] shadow-sm"
-                                          : "bg-slate-100 text-slate-400"
-                                      }`}
-                                    >
-                                      {val}
-                                    </span>
+                                  <td key={colIdx} className="py-1 px-1 text-center">
+                                    {activeTab === "matrixF" ? (
+                                      <span
+                                        className={`inline-flex items-center justify-center w-5 h-5 rounded font-bold ${
+                                          val === 1
+                                            ? "bg-[#7B1113] text-[#D4AF37]"
+                                            : "bg-stone-100 text-stone-400"
+                                        }`}
+                                      >
+                                        {val}
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={
+                                          val > 0
+                                            ? "font-bold text-[#7B1113]"
+                                            : "text-stone-300"
+                                        }
+                                      >
+                                        {val > 0 ? val.toFixed(2) : "0"}
+                                      </span>
+                                    )}
                                   </td>
                                 ))}
                               </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Right Mathematical Bracket */}
-                    <div className="w-3 border-r-4 border-t-4 border-b-4 border-slate-800 rounded-r-md shrink-0" />
-                  </div>
-
-                  {/* Dimension subscript */}
-                  <div className="text-right font-mono text-xs font-bold text-slate-600 mt-1 pr-1">
-                    size(F) = {rows} × {cols}
-                  </div>
-                </div>
-              </div>
-
-              {/* Active Query Vector Preview */}
-              {queryVector && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-700">
-                    Current Lost Query Vector (qᵀ):
-                  </span>
-                  <code className="font-mono text-xs sm:text-sm font-bold text-[#7B1113] bg-white px-3 py-1 rounded border border-slate-200">
-                    q = [{queryVector.join(", ")}]
-                  </code>
-                </div>
-              )}
-            </>
-          ) : (
-            /* Diagonal Weight Matrix W View */
-            <>
-              <div className="bg-amber-50/70 border border-[#D4AF37]/40 rounded-xl p-3.5 text-xs text-slate-700 flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-[#7B1113] shrink-0 mt-0.5" />
-                <div>
-                  The 9×9 Diagonal Matrix <strong>W</strong> scales each feature dimension by
-                  its priority weight. All off-diagonal entries are <strong>0</strong>, so{" "}
-                  <code className="font-mono font-bold">q_w = W · q</code> multiplies each
-                  feature by its corresponding diagonal weight.
-                </div>
-              </div>
-
-              <div className="overflow-x-auto pb-2">
-                <div className="inline-flex items-stretch min-w-[620px]">
-                  <div className="flex items-center pr-3 font-mono font-extrabold text-xl text-[#7B1113]">
-                    W =
-                  </div>
-                  <div className="w-3 border-l-4 border-t-4 border-b-4 border-slate-800 rounded-l-md" />
-                  <div className="px-3 py-2">
-                    <table className="font-mono text-xs border-collapse">
-                      <thead>
-                        <tr className="text-slate-500">
-                          <th className="p-1.5"></th>
-                          {FEATURE_META.map((f) => (
-                            <th key={f.index} className="p-1.5 text-center font-semibold">
-                              {f.shortLabel}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {WEIGHT_MATRIX_9X9.map((row, rIdx) => (
-                          <tr key={rIdx}>
-                            <td className="p-1.5 pr-3 font-semibold text-slate-500">
-                              {FEATURE_META[rIdx].shortLabel}
-                            </td>
-                            {row.map((val, cIdx) => (
-                              <td key={cIdx} className="p-1 text-center">
-                                <span
-                                  className={`inline-flex items-center justify-center w-10 h-7 rounded font-bold ${
-                                    rIdx === cIdx
-                                      ? "bg-[#D4AF37]/25 text-[#7B1113] border border-[#D4AF37]"
-                                      : "text-slate-300"
-                                  }`}
-                                >
-                                  {rIdx === cIdx ? val.toFixed(1) : "0"}
-                                </span>
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
+                            )
+                          )
+                        )}
                       </tbody>
                     </table>
                   </div>
-                  <div className="w-3 border-r-4 border-t-4 border-b-4 border-slate-800 rounded-r-md" />
+                  <div className="w-2.5 border-r-4 border-t-4 border-b-4 border-stone-800 rounded-r-md shrink-0" />
                 </div>
               </div>
+
+              {queryVector && (
+                <div className="bg-white border border-stone-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-stone-700">
+                    Current Query Vector q ({cols}-dim):
+                  </span>
+                  <code className="font-mono font-bold text-[#7B1113] bg-stone-50 px-3 py-1 rounded-lg border border-stone-200 overflow-x-auto">
+                    [{queryVector.join(", ")}]
+                  </code>
+                </div>
+              )}
             </>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <div className="px-6 py-3.5 bg-white border-t border-stone-200 flex justify-end">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-lg bg-[#7B1113] hover:bg-[#5f0c0e] text-white text-sm font-semibold transition-colors"
+            className="px-5 py-2 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] text-white text-sm font-bold transition-colors"
           >
-            Close Matrix View
+            Close Matrix Inspector
           </button>
         </div>
       </div>

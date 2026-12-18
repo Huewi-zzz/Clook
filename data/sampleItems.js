@@ -1,243 +1,259 @@
 /**
  * ============================================================================
- * HANAPCAMPUS - 15 REALISTIC PHILIPPINE STATE UNIVERSITY FOUND ITEMS
+ * HANAPCAMPUS - 15 SANITIZED PHILIPPINE CAMPUS FOUND ITEMS (RA 10173 SAFE)
  * ============================================================================
- * Vector Index Legend (9 dimensions):
- *  [0] Tumbler / Water Bottle
- *  [1] Umbrella / Payong
- *  [2] Scientific Calculator
- *  [3] ID Lace / Wallet / Bag
- *  [4] Color: Black / Dark
- *  [5] Color: Non-Black (Bright / Colored / Silver)
- *  [6] Special Mark: Stickers, Decals, Dents, Name tag
- *  [7] Location: Main Library / Study Area
- *  [8] Location: College Canteen / Campus Grounds
+ * Every item's 26-dimension vector is computed automatically from its
+ * `attributes` array using `vectorizeItem()` so vectors and labels NEVER drift.
+ * No real student names, ID numbers, or personal info appear in public fields.
  */
 
-export const SAMPLE_ITEMS = [
+import { vectorizeItem } from "../lib/linearAlgebra";
+
+const RAW_SAMPLE_ITEMS = [
   {
     id: "item-01",
     title: "Black Aquaflask Tumbler (32oz) with Stickers",
-    type: "Tumbler / Water Bottle",
-    color: "Black / Dark",
-    marks: "Covered in anime and State U org stickers with small dent at the bottom",
-    location: "Main Library Bench (2nd Floor Reading Area)",
-    locationCategory: "Main Library / Study Area",
+    type: "Tumbler",
+    color: "Black",
+    brand: "Aquaflask",
+    marks: "Covered in anime and campus organization stickers",
+    location: "Main Library 2nd Floor Reading Bench",
+    locationCategory: "Main Library",
     brandDescription: "Aquaflask 32oz matte black insulated tumbler with flip straw lid.",
     dateFound: "2026-12-11",
-    claimLocation: "Main Library Front Counter (Look for Ma'am Reyes)",
+    claimLocation: "Main Library Front Counter (Library Duty Staff)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [1, 0, 0, 0, 1, 0, 1, 1, 0]
+    attributes: ["Tumbler", "Black", "Stickers", "Main Library", "Aquaflask"]
   },
   {
     id: "item-02",
     title: "Casio fx-991EX ClassWiz Scientific Calculator",
-    type: "Scientific Calculator",
-    color: "Black / Dark",
+    type: "Calculator",
+    color: "Black",
+    brand: "Casio",
     marks: "None (Clean casing, slide-on hard cover intact)",
-    location: "Engineering Building Room 302 (Left on desk row 3)",
-    locationCategory: "Main Library / Study Area",
-    brandDescription: "Original black Casio fx-991EX ClassWiz scientific calculator.",
+    location: "Engineering Building Room 302 (Desk Row 3)",
+    locationCategory: "Engineering Bldg",
+    brandDescription: "Black Casio fx-991EX ClassWiz scientific calculator.",
     dateFound: "2026-12-10",
-    claimLocation: "College of Engineering Dean's Office",
+    claimLocation: "College of Engineering Office",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 1, 0, 1, 0, 0, 1, 0]
+    attributes: ["Calculator", "Black", "Engineering Bldg", "Casio"]
   },
   {
     id: "item-03",
-    title: "Black Automatic Folding Payong (Fibrella)",
-    type: "Umbrella / Payong",
-    color: "Black / Dark",
+    title: "Black Automatic Folding Payong (Umbrella)",
+    type: "Umbrella",
+    color: "Black",
+    brand: "Generic",
     marks: "None (Plain black handle and sleeve)",
-    location: "College Canteen Area (Near Siomai & Rice stall)",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Fibrella automatic push-button folding umbrella in plain matte black.",
+    location: "College Canteen (Near Rice Meal Stall)",
+    locationCategory: "College Canteen",
+    brandDescription: "Automatic push-button folding umbrella in plain matte black.",
     dateFound: "2026-12-10",
-    claimLocation: "Canteen Utility Desk / Lagoon Security Post",
+    claimLocation: "Canteen Utility Desk",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 1, 0, 0, 1, 0, 0, 0, 1]
+    attributes: ["Umbrella", "Black", "College Canteen", "Generic"]
   },
   {
     id: "item-04",
-    title: "Blue RFID ID Lanyard with State U Holder",
-    type: "ID Lace / Wallet / Bag",
-    color: "Non-Black",
-    marks: "Has printed State U College of CS/IT logo and clear hard case with name tag",
+    title: "Blue University ID Lanyard with Card Holder",
+    type: "ID/Wallet",
+    color: "Blue",
+    brand: "Generic",
+    marks: "Blue fabric strap with clear hard case (personal details hidden for privacy)",
     location: "Main Gate Pedestrian Entrance",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Royal blue lanyard with RFID card holder (BSIT student ID inside).",
+    locationCategory: "Main Gate / Grounds",
+    brandDescription: "Royal blue lanyard with RFID card holder. ID details concealed per RA 10173.",
     dateFound: "2026-12-11",
     claimLocation: "Main Gate Guard House (Logbook #4)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 0, 1, 0, 1, 1, 0, 1]
+    attributes: ["ID/Wallet", "Blue", "Strap", "Main Gate / Grounds", "Generic"]
   },
   {
     id: "item-05",
     title: "Matte Black Hydro Flask (24oz)",
-    type: "Tumbler / Water Bottle",
-    color: "Black / Dark",
-    marks: "None (Clean matte finish, black rubber boot)",
+    type: "Tumbler",
+    color: "Black",
+    brand: "Hydro Flask",
+    marks: "None (Clean matte finish with black rubber boot)",
     location: "University Gymnasium Bleachers",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Matte black wide-mouth Hydro Flask left after PE volleyball class.",
+    locationCategory: "Gymnasium",
+    brandDescription: "Matte black wide-mouth Hydro Flask left after PE class.",
     dateFound: "2026-12-09",
     claimLocation: "PE Department Office (Gym Ground Floor)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    attributes: ["Tumbler", "Black", "Gymnasium", "Hydro Flask"]
   },
   {
     id: "item-06",
-    title: "Red Tumbler with Taylor Swift Stickers",
-    type: "Tumbler / Water Bottle",
-    color: "Non-Black",
-    marks: "Eras Tour, Red album, and cat stickers around the body",
-    location: "Main Library Lobby (Baggage Counter Bench)",
-    locationCategory: "Main Library / Study Area",
-    brandDescription: "Bright red stainless insulated tumbler (22oz) with glossy stickers.",
+    title: "Red Insulated Tumbler with Music Stickers",
+    type: "Tumbler",
+    color: "Red",
+    brand: "Generic",
+    marks: "Glossy concert and cat stickers wrapped around the body",
+    location: "Main Library Lobby Baggage Bench",
+    locationCategory: "Main Library",
+    brandDescription: "Bright red stainless insulated tumbler (22oz).",
     dateFound: "2026-12-08",
     claimLocation: "Main Library Baggage Counter",
     imageUrl: "",
     claimedStatus: false,
-    vector: [1, 0, 0, 0, 0, 1, 1, 1, 0]
+    attributes: ["Tumbler", "Red", "Stickers", "Main Library", "Generic"]
   },
   {
     id: "item-07",
-    title: "Pink Scientific Calculator (Casio fx-570ES Plus)",
-    type: "Scientific Calculator",
-    color: "Non-Black",
-    marks: "None (Clean pastel pink body and white buttons)",
-    location: "Academic Building Room 104",
-    locationCategory: "Main Library / Study Area",
-    brandDescription: "Limited-edition pastel pink Casio fx-570ES Plus 2nd Edition.",
+    title: "Pastel Pink Casio fx-570ES Plus Calculator",
+    type: "Calculator",
+    color: "Other Color",
+    brand: "Casio",
+    marks: "Light scratches on the back cover",
+    location: "Engineering Building Room 104",
+    locationCategory: "Engineering Bldg",
+    brandDescription: "Pastel pink Casio fx-570ES Plus 2nd Edition scientific calculator.",
     dateFound: "2026-12-09",
-    claimLocation: "Student Affairs Office (OSA) Lost & Found Box",
+    claimLocation: "Office of Student Affairs (Admin Bldg)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 1, 0, 0, 1, 0, 1, 0]
+    attributes: ["Calculator", "Other Color", "Scratches", "Engineering Bldg", "Casio"]
   },
   {
     id: "item-08",
-    title: "Dark Brown Leather Wallet with Student ID",
-    type: "ID Lace / Wallet / Bag",
-    color: "Black / Dark",
-    marks: "Contains student ID, beep card, and embossed initials on corner",
+    title: "Brown Leather Bifold Wallet (Contents Hidden)",
+    type: "ID/Wallet",
+    color: "Other Color",
+    brand: "Generic",
+    marks: "Small scuff marks on outer fold (contents concealed for owner verification)",
     location: "College Canteen Long Tables",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Dark brown bifold leather wallet with coins, transit card, and ID.",
+    locationCategory: "College Canteen",
+    brandDescription: "Brown leather bifold wallet turned over to campus security.",
     dateFound: "2026-12-11",
     claimLocation: "Campus Security Headquarters (Admin Bldg)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 0, 1, 1, 0, 1, 0, 1]
+    attributes: ["ID/Wallet", "Other Color", "Scratches", "College Canteen", "Generic"]
   },
   {
     id: "item-09",
-    title: "Silver Compact Payong with Taped Handle",
-    type: "Umbrella / Payong",
-    color: "Non-Black",
-    marks: "Clear scotch tape wrapped around wrist strap and small smiley sticker",
+    title: "Silver Compact Folding Payong with Wrist Strap",
+    type: "Umbrella",
+    color: "Silver/Gray",
+    brand: "Generic",
+    marks: "Reinforced wrist strap and small smiley sticker on handle",
     location: "Main Library Entrance Umbrella Rack",
-    locationCategory: "Main Library / Study Area",
-    brandDescription: "UV-coated silver/gray compact folding payong left during rain.",
+    locationCategory: "Main Library",
+    brandDescription: "UV-coated silver/gray compact folding umbrella.",
     dateFound: "2026-12-07",
     claimLocation: "Main Library Guard Post",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 1, 0, 0, 0, 1, 1, 1, 0]
+    attributes: ["Umbrella", "Silver/Gray", "Stickers", "Strap", "Main Library", "Generic"]
   },
   {
     id: "item-10",
-    title: "White Tyeso Tumbler with Small Dent & Name Sticker",
-    type: "Tumbler / Water Bottle",
-    color: "Non-Black",
-    marks: "Small dent near the base and a cursive 'J.M.' waterproof name decal",
-    location: "Campus Lagoon / Canteen Kiosk Area",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Cream white Tyeso insulated bottle with handle lid.",
+    title: "White Insulated Tumbler with Dent & Name Tag",
+    type: "Tumbler",
+    color: "Other Color",
+    brand: "Generic",
+    marks: "Small dent near the base and waterproof name tag (name concealed)",
+    location: "College Canteen Outdoor Kiosk",
+    locationCategory: "College Canteen",
+    brandDescription: "Cream white insulated bottle with carry handle lid.",
     dateFound: "2026-12-06",
-    claimLocation: "Student Council (SC) Office",
+    claimLocation: "Student Council Office (Admin Bldg)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [1, 0, 0, 0, 0, 1, 1, 0, 1]
+    attributes: ["Tumbler", "Other Color", "Dent", "Name Tag", "College Canteen", "Generic"]
   },
   {
     id: "item-11",
-    title: "Dark Navy Canon F-789SGA Calculator with Name Tag",
-    type: "Scientific Calculator",
-    color: "Black / Dark",
-    marks: "Masking tape with handwritten name on back cover (Board exam approved model)",
+    title: "Blue Scientific Calculator with Name Label",
+    type: "Calculator",
+    color: "Blue",
+    brand: "Generic",
+    marks: "Masking tape name tag on back cover (name hidden until verification)",
     location: "Main Library 3rd Floor Study Carrel #12",
-    locationCategory: "Main Library / Study Area",
-    brandDescription: "Dark navy/charcoal Canon F-789SGA scientific calculator.",
+    locationCategory: "Main Library",
+    brandDescription: "Dark blue board-exam style scientific calculator.",
     dateFound: "2026-12-08",
     claimLocation: "Main Library Front Counter",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 1, 0, 1, 0, 1, 1, 0]
+    attributes: ["Calculator", "Blue", "Name Tag", "Main Library", "Generic"]
   },
   {
     id: "item-12",
-    title: "Black Small Canvas Sling Bag with Anime Pin",
-    type: "ID Lace / Wallet / Bag",
-    color: "Black / Dark",
-    marks: "Has a Haikyuu enamel pin and white keychain attached to zipper",
-    location: "College Study Gazebo near Library",
-    locationCategory: "Main Library / Study Area",
-    brandDescription: "Black canvas sling bag containing yellow pad paper and ballpens.",
+    title: "Black Canvas Sling Bag with Enamel Pin",
+    type: "Bag",
+    color: "Black",
+    brand: "Generic",
+    marks: "Adjustable shoulder strap with collectible pin attached",
+    location: "Admin Building Study Hallway",
+    locationCategory: "Admin Bldg",
+    brandDescription: "Small black canvas sling bag containing notebooks and pens.",
     dateFound: "2026-12-07",
-    claimLocation: "OSA Lost & Found Counter",
+    claimLocation: "Office of Student Affairs (Admin Bldg)",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 0, 1, 1, 0, 1, 1, 0]
+    attributes: ["Bag", "Black", "Strap", "Admin Bldg", "Generic"]
   },
   {
     id: "item-13",
     title: "Pastel Yellow Folding Umbrella (Payong)",
-    type: "Umbrella / Payong",
-    color: "Non-Black",
-    marks: "None (Plain yellow canopy, wooden curved handle)",
+    type: "Umbrella",
+    color: "Other Color",
+    brand: "Generic",
+    marks: "None (Plain yellow canopy with curved wooden handle)",
     location: "Campus Oval / Grandstand Benches",
-    locationCategory: "College Canteen / Campus Grounds",
+    locationCategory: "Main Gate / Grounds",
     brandDescription: "Lightweight pastel yellow manual folding payong.",
     dateFound: "2026-12-05",
     claimLocation: "Main Gate Guard House",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 1, 0, 0, 0, 1, 0, 0, 1]
+    attributes: ["Umbrella", "Other Color", "Main Gate / Grounds", "Generic"]
   },
   {
     id: "item-14",
-    title: "Maroon State U ID Lace with Beep Card Pouch",
-    type: "ID Lace / Wallet / Bag",
-    color: "Non-Black",
-    marks: "Gold embroidered university name and attached transparent card sleeve",
-    location: "College Canteen Table 4 (Near photocopy stall)",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Official maroon and gold university lanyard with zipper coin pouch.",
+    title: "Maroon University ID Lace with Card Pouch",
+    type: "ID/Wallet",
+    color: "Red",
+    brand: "Generic",
+    marks: "Gold embroidered strap with zipper coin pouch",
+    location: "College Canteen Table 4 (Near Photocopy Stall)",
+    locationCategory: "College Canteen",
+    brandDescription: "Maroon and gold university lanyard with transparent card sleeve.",
     dateFound: "2026-12-06",
     claimLocation: "Canteen Utility Desk",
     imageUrl: "",
     claimedStatus: false,
-    vector: [0, 0, 0, 1, 0, 1, 1, 0, 1]
+    attributes: ["ID/Wallet", "Red", "Strap", "College Canteen", "Generic"]
   },
   {
     id: "item-15",
-    title: "Charcoal Black Insulated Coffee Tumbler (16oz)",
-    type: "Tumbler / Water Bottle",
-    color: "Black / Dark",
-    marks: "None (Unbranded sleek charcoal black finish)",
-    location: "Campus Grounds Covered Walk",
-    locationCategory: "College Canteen / Campus Grounds",
-    brandDescription: "Compact 16oz charcoal black coffee tumbler found on stone bench.",
+    title: "Silver 10,000mAh Powerbank with Scratches",
+    type: "Electronics",
+    color: "Silver/Gray",
+    brand: "Generic",
+    marks: "Visible surface scratches on metal casing and short wrist strap",
+    location: "Gymnasium Entrance Waiting Bench",
+    locationCategory: "Gymnasium",
+    brandDescription: "Slim silver USB-C powerbank left near the gym drinking fountain.",
     dateFound: "2026-12-04",
-    claimLocation: "Main Gate Guard House",
+    claimLocation: "Admin Bldg Security Desk",
     imageUrl: "",
     claimedStatus: false,
-    vector: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    attributes: ["Electronics", "Silver/Gray", "Scratches", "Strap", "Gymnasium", "Generic"]
   }
 ];
+
+// Dynamically vectorize every sample item from its attributes (zero manual drift)
+export const SAMPLE_ITEMS = RAW_SAMPLE_ITEMS.map((item) => ({
+  ...item,
+  vector: vectorizeItem(item.attributes)
+}));
