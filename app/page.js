@@ -18,6 +18,7 @@ import {
   Wallet,
   Laptop,
   ShoppingBag,
+  Package,
   Sparkles,
   Eye,
   X,
@@ -25,15 +26,17 @@ import {
   FlaskConical,
   Grid3X3,
   SlidersHorizontal,
-  ArrowRight
+  ArrowRight,
+  Plus
 } from "lucide-react";
 
 import {
   FEATURE_VOCABULARY,
   FEATURE_GROUPS,
-  VECTOR_DIMENSION,
+  normalizeTagLabel,
+  normalizeTagKey,
+  buildActiveVocabulary,
   vectorizeItem,
-  isZeroVector,
   scoreAllItems,
   formatVector,
   computeRarityWeights
@@ -46,24 +49,26 @@ import {
 import MathExplanationModal from "../components/MathExplanationModal";
 import MatrixViewModal from "../components/MatrixViewModal";
 
-/* ============================================================================
- * EDIT YOUR APP NAME, TAGLINE & DESCRIPTION HERE (from your attached file)
- * ========================================================================== */
 const BRAND = {
   name: "Clook",
   tagline: "Every clue brings it back.",
   description:
-    "Your campus lost-and-found companion. Pick the clues you remember about your missing item and let Clook surface the closest matches turned in around campus."
+    "Your campus lost-and-found companion. Tap quick clues or type exact details—any item, color, mark, location, or brand—and let Clook surface the closest matches around campus."
 };
+
+const GROUP_PLACEHOLDERS = {
+  Type: "e.g., Keys, AirPods, Eyeglasses, Mini Fan...",
+  Color: "e.g., Sage Green, Beige, Matte Pink...",
+  Marks: "e.g., Kuromi keychain, Cracked screen...",
+  Location: "e.g., Lagoon, East Wing, Room 405...",
+  Brand: "e.g., Jisulife, Apple, Xiaomi, Tyeso..."
+};
+
+const EMPTY_GROUP_TAGS = { Type: [], Color: [], Marks: [], Location: [], Brand: [] };
+const EMPTY_GROUP_INPUTS = { Type: "", Color: "", Marks: "", Location: "", Brand: "" };
 
 const INITIAL_REPORT_FORM = {
   title: "",
-  type: "Tumbler",
-  color: "Black",
-  brand: "Generic",
-  selectedMarks: [],
-  marksNote: "",
-  locationCategory: "Main Library",
   location: "",
   brandDescription: "",
   claimLocation: "Main Gate Guard House",
@@ -71,25 +76,44 @@ const INITIAL_REPORT_FORM = {
   imageUrl: ""
 };
 
+function flattenGroupTags(groupObj) {
+  const flat = [];
+  const seen = {};
+  for (let i = 0; i < FEATURE_GROUPS.length; i++) {
+    const group = FEATURE_GROUPS[i];
+    const list = groupObj[group] || [];
+    for (let j = 0; j < list.length; j++) {
+      const label = normalizeTagLabel(list[j]);
+      const key = normalizeTagKey(label);
+      if (key && !seen[key]) {
+        flat.push({ label, group });
+        seen[key] = true;
+      }
+    }
+  }
+  return flat;
+}
+
 export default function ClookPage() {
-  // Core Data State
   const [items, setItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Tabs: "finder" | "board" | "report" | "mathlab"
   const [activeTab, setActiveTab] = useState("finder");
   const [showClaimedItems, setShowClaimedItems] = useState(false);
   const [boardSearchText, setBoardSearchText] = useState("");
-
-  // Scoring Mode: "basic" (Standard) | "weighted" (Smart Rarity / IDF)
   const [scoringMode, setScoringMode] = useState("weighted");
 
-  // Clue Selection State (feature id -> boolean)
-  const [clueMap, setClueMap] = useState({});
-  const [activeQueryVector, setActiveQueryVector] = useState(null);
+  const [finderTagsByGroup, setFinderTagsByGroup] = useState(EMPTY_GROUP_TAGS);
+  const [finderInputs, setFinderInputs] = useState(EMPTY_GROUP_INPUTS);
+  const [activeQueryTags, setActiveQueryTags] = useState([]);
   const [emptyClueWarning, setEmptyClueWarning] = useState("");
 
-  // Modals State
+  const [reportForm, setReportForm] = useState(INITIAL_REPORT_FORM);
+  const [reportTagsByGroup, setReportTagsByGroup] = useState(EMPTY_GROUP_TAGS);
+  const [reportInputs, setReportInputs] = useState(EMPTY_GROUP_INPUTS);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [reportFeedback, setReportFeedback] = useState("");
+
   const [isMatrixModalOpen, setIsMatrixModalOpen] = useState(false);
   const [mathModalData, setMathModalData] = useState({
     isOpen: false,
@@ -101,12 +125,6 @@ export default function ClookPage() {
   const [claimError, setClaimError] = useState("");
   const [isClaiming, setIsClaiming] = useState(false);
 
-  // Report Found Form State
-  const [reportForm, setReportForm] = useState(INITIAL_REPORT_FORM);
-  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
-  const [reportFeedback, setReportFeedback] = useState("");
-
-  // Load campus items on mount (with safe legacy 9-dim migration)
   useEffect(() => {
     let mounted = true;
     async function loadItems() {
@@ -123,104 +141,163 @@ export default function ClookPage() {
     };
   }, []);
 
-  // Group vocabulary by category
-  const featuresByGroup = useMemo(() => {
-    const grouped = {};
-    for (let i = 0; i < FEATURE_GROUPS.length; i++) {
-      grouped[FEATURE_GROUPS[i]] = [];
-    }
+  const baseFeaturesByGroup = useMemo(() => {
+    const grouped = { Type: [], Color: [], Marks: [], Location: [], Brand: [] };
     for (let i = 0; i < FEATURE_VOCABULARY.length; i++) {
       grouped[FEATURE_VOCABULARY[i].group].push(FEATURE_VOCABULARY[i]);
     }
     return grouped;
   }, []);
 
-  const selectedClueIds = useMemo(() => {
-    return Object.keys(clueMap).filter((k) => clueMap[k]);
-  }, [clueMap]);
+  const autocompleteByGroup = useMemo(() => {
+    const vocab = buildActiveVocabulary(items, []);
+    const grouped = { Type: [], Color: [], Marks: [], Location: [], Brand: [] };
+    for (let i = 0; i < vocab.length; i++) {
+      const f = vocab[i];
+      if (grouped[f.group]) grouped[f.group].push(f.id);
+    }
+    return grouped;
+  }, [items]);
 
-  const liveQueryVector = useMemo(() => vectorizeItem(clueMap), [clueMap]);
+  const liveFinderTags = useMemo(() => flattenGroupTags(finderTagsByGroup), [finderTagsByGroup]);
+  const activeMathTags = useMemo(
+    () => (activeQueryTags.length > 0 ? activeQueryTags : liveFinderTags),
+    [activeQueryTags, liveFinderTags]
+  );
+  const activeVocabulary = useMemo(
+    () => buildActiveVocabulary(items, activeMathTags),
+    [items, activeMathTags]
+  );
+  const liveQueryVector = useMemo(
+    () => vectorizeItem(activeMathTags, activeVocabulary),
+    [activeMathTags, activeVocabulary]
+  );
+  const rarityStats = useMemo(
+    () => computeRarityWeights(items, activeVocabulary),
+    [items, activeVocabulary]
+  );
 
-  const rarityStats = useMemo(() => computeRarityWeights(items), [items]);
+  const toggleTagInGroup = (setter, group, rawLabel) => {
+    const label = normalizeTagLabel(rawLabel);
+    const key = normalizeTagKey(label);
+    if (!key) return;
+    setter((prev) => {
+      const current = prev[group] || [];
+      const exists = current.some((t) => normalizeTagKey(t) === key);
+      return {
+        ...prev,
+        [group]: exists
+          ? current.filter((t) => normalizeTagKey(t) !== key)
+          : [...current, label]
+      };
+    });
+  };
 
-  const handleToggleClue = (featureId) => {
-    setEmptyClueWarning("");
-    setClueMap((prev) => ({
+  const addCustomTagToGroup = (tagSetter, inputSetter, group, rawValue) => {
+    const label = normalizeTagLabel(rawValue);
+    const key = normalizeTagKey(label);
+    if (!key) return;
+    tagSetter((prev) => {
+      const current = prev[group] || [];
+      if (current.some((t) => normalizeTagKey(t) === key)) return prev;
+      return { ...prev, [group]: [...current, label] };
+    });
+    inputSetter((prev) => ({ ...prev, [group]: "" }));
+  };
+
+  const removeTagFromGroup = (tagSetter, group, labelToRemove) => {
+    const key = normalizeTagKey(labelToRemove);
+    tagSetter((prev) => ({
       ...prev,
-      [featureId]: !prev[featureId]
+      [group]: (prev[group] || []).filter((t) => normalizeTagKey(t) !== key)
     }));
   };
 
   const handleFindMatches = (e) => {
     e.preventDefault();
-    const q = vectorizeItem(clueMap);
+    const mergedByGroup = { ...finderTagsByGroup };
+    let hadDraftText = false;
 
-    if (isZeroVector(q)) {
+    for (let i = 0; i < FEATURE_GROUPS.length; i++) {
+      const group = FEATURE_GROUPS[i];
+      const typed = normalizeTagLabel(finderInputs[group] || "");
+      if (typed) {
+        hadDraftText = true;
+        const current = mergedByGroup[group] || [];
+        if (!current.some((t) => normalizeTagKey(t) === normalizeTagKey(typed))) {
+          mergedByGroup[group] = [...current, typed];
+        }
+      }
+    }
+
+    if (hadDraftText) {
+      setFinderTagsByGroup(mergedByGroup);
+      setFinderInputs(EMPTY_GROUP_INPUTS);
+    }
+
+    const finalTags = flattenGroupTags(mergedByGroup);
+    if (finalTags.length === 0) {
       setEmptyClueWarning(
-        "Pick at least one clue (like item type, color, or location) to start searching."
+        "Tap a suggestion or type at least one clue (like item type, color, or location) to search."
       );
-      setActiveQueryVector(null);
+      setActiveQueryTags([]);
       return;
     }
 
     setEmptyClueWarning("");
-    setActiveQueryVector(q);
+    setActiveQueryTags(finalTags);
   };
 
   const handleResetClues = () => {
-    setClueMap({});
-    setActiveQueryVector(null);
+    setFinderTagsByGroup(EMPTY_GROUP_TAGS);
+    setFinderInputs(EMPTY_GROUP_INPUTS);
+    setActiveQueryTags([]);
     setEmptyClueWarning("");
   };
 
-  // Preset demo query for quick grading inside Math Lab
   const handleLoadDefenseSample = () => {
-    const sampleClues = {
-      Tumbler: true,
-      Black: true,
-      Stickers: true,
-      "Main Library": true,
-      Aquaflask: true
+    const sampleByGroup = {
+      Type: ["Tumbler"],
+      Color: ["Black"],
+      Marks: ["Stickers"],
+      Location: ["Main Library"],
+      Brand: ["Aquaflask"]
     };
-    setClueMap(sampleClues);
-    setActiveQueryVector(vectorizeItem(sampleClues));
+    setFinderTagsByGroup(sampleByGroup);
+    setFinderInputs(EMPTY_GROUP_INPUTS);
+    setActiveQueryTags(flattenGroupTags(sampleByGroup));
     setEmptyClueWarning("");
   };
 
-  // Active unclaimed items
-  const visiblePool = useMemo(() => {
-    return items.filter((item) => (showClaimedItems ? true : !item.claimedStatus));
-  }, [items, showClaimedItems]);
+  const visiblePool = useMemo(
+    () => items.filter((item) => (showClaimedItems ? true : !item.claimedStatus)),
+    [items, showClaimedItems]
+  );
 
-  // Finder scored results
   const finderResults = useMemo(() => {
-    if (!activeQueryVector) {
+    if (activeQueryTags.length === 0) {
       return [...visiblePool]
         .sort((a, b) => new Date(b.dateFound) - new Date(a.dateFound))
         .map((item) => ({ item, mathResult: null }));
     }
-
-    const { scoredItems } = scoreAllItems(visiblePool, activeQueryVector, {
+    const { scoredItems } = scoreAllItems(visiblePool, activeQueryTags, {
       mode: scoringMode,
       corpusItems: items
     });
-
     return [...scoredItems].sort((a, b) => {
       if (b.mathResult.score !== a.mathResult.score) {
         return b.mathResult.score - a.mathResult.score;
       }
       return new Date(b.item.dateFound) - new Date(a.item.dateFound);
     });
-  }, [visiblePool, activeQueryVector, scoringMode, items]);
+  }, [visiblePool, activeQueryTags, scoringMode, items]);
 
-  // Board filtered items (keyword search for browsing)
   const boardItems = useMemo(() => {
     const qText = boardSearchText.trim().toLowerCase();
     const sorted = [...visiblePool].sort(
       (a, b) => new Date(b.dateFound) - new Date(a.dateFound)
     );
     if (!qText) return sorted;
-
     return sorted.filter((item) => {
       const blob = [
         item.title,
@@ -229,7 +306,8 @@ export default function ClookPage() {
         item.brand,
         item.location,
         item.marks,
-        item.brandDescription
+        item.brandDescription,
+        ...(item.attributes || [])
       ]
         .join(" ")
         .toLowerCase();
@@ -237,17 +315,10 @@ export default function ClookPage() {
     });
   }, [visiblePool, boardSearchText]);
 
-  // Math Lab scored list (always uses activeQueryVector or liveQueryVector if non-zero)
-  const mathLabQuery = useMemo(() => {
-    if (activeQueryVector && !isZeroVector(activeQueryVector)) return activeQueryVector;
-    if (!isZeroVector(liveQueryVector)) return liveQueryVector;
-    return null;
-  }, [activeQueryVector, liveQueryVector]);
-
   const mathLabResults = useMemo(() => {
-    if (!mathLabQuery) return [];
+    if (activeMathTags.length === 0) return [];
     const unclaimed = items.filter((i) => !i.claimedStatus);
-    const { scoredItems } = scoreAllItems(unclaimed, mathLabQuery, {
+    const { scoredItems } = scoreAllItems(unclaimed, activeMathTags, {
       mode: scoringMode,
       corpusItems: items
     });
@@ -257,70 +328,79 @@ export default function ClookPage() {
       }
       return new Date(b.item.dateFound) - new Date(a.item.dateFound);
     });
-  }, [items, mathLabQuery, scoringMode]);
+  }, [items, activeMathTags, scoringMode]);
 
-  // Toggle mark chip on Report Found form
-  const handleToggleReportMark = (markId) => {
-    setReportForm((prev) => {
-      const exists = prev.selectedMarks.includes(markId);
-      return {
-        ...prev,
-        selectedMarks: exists
-          ? prev.selectedMarks.filter((m) => m !== markId)
-          : [...prev.selectedMarks, markId]
-      };
-    });
-  };
-
-  // Submit new Found Item
   const handleReportSubmit = async (e) => {
     e.preventDefault();
     if (isSubmittingReport) return;
 
+    const mergedReportTags = { ...reportTagsByGroup };
+    for (let i = 0; i < FEATURE_GROUPS.length; i++) {
+      const group = FEATURE_GROUPS[i];
+      const typed = normalizeTagLabel(reportInputs[group] || "");
+      if (typed) {
+        const current = mergedReportTags[group] || [];
+        if (!current.some((t) => normalizeTagKey(t) === normalizeTagKey(typed))) {
+          mergedReportTags[group] = [...current, typed];
+        }
+      }
+    }
+
+    const flatTags = flattenGroupTags(mergedReportTags);
     if (!reportForm.title.trim() || !reportForm.location.trim()) {
       setReportFeedback("Please enter both the Item Title and Exact Spot Found.");
+      return;
+    }
+    if (flatTags.length === 0) {
+      setReportFeedback(
+        "Please add at least one clue tag (such as Type, Color, or Location) so owners can match this item."
+      );
       return;
     }
 
     setIsSubmittingReport(true);
     setReportFeedback("");
 
-    const attributes = [
-      reportForm.type,
-      reportForm.color,
-      ...reportForm.selectedMarks,
-      reportForm.locationCategory,
-      reportForm.brand
-    ];
+    const attributes = flatTags.map((t) => t.label);
+    const tagGroups = {};
+    for (let i = 0; i < flatTags.length; i++) {
+      tagGroups[normalizeTagKey(flatTags[i].label)] = flatTags[i].group;
+    }
+
+    const primaryType = (mergedReportTags.Type || [])[0] || "Item";
+    const primaryColor = (mergedReportTags.Color || []).join(", ") || "Unspecified";
+    const primaryBrand = (mergedReportTags.Brand || []).join(", ") || "Generic";
+    const primaryMarks = (mergedReportTags.Marks || []).join(", ") || "None";
+    const primaryLocCat = (mergedReportTags.Location || [])[0] || "Campus";
+    const nextVocab = buildActiveVocabulary(items, flatTags);
 
     const newItemPayload = {
       id: `item-${Date.now()}`,
       title: reportForm.title.trim(),
-      type: reportForm.type,
-      color: reportForm.color,
-      brand: reportForm.brand,
-      marks:
-        reportForm.marksNote.trim() ||
-        (reportForm.selectedMarks.length > 0
-          ? reportForm.selectedMarks.join(", ")
-          : "None"),
+      type: primaryType,
+      color: primaryColor,
+      brand: primaryBrand,
+      marks: primaryMarks,
       location: reportForm.location.trim(),
-      locationCategory: reportForm.locationCategory,
+      locationCategory: primaryLocCat,
       brandDescription:
         reportForm.brandDescription.trim() ||
-        `${reportForm.brand} ${reportForm.type} reported on Clook.`,
+        `${primaryColor} ${primaryType} (${primaryBrand}) reported on Clook.`,
       dateFound: reportForm.dateFound || new Date().toISOString().split("T")[0],
       claimLocation: reportForm.claimLocation.trim() || "Main Gate Guard House",
       imageUrl: reportForm.imageUrl.trim(),
       claimedStatus: false,
       attributes,
-      vector: vectorizeItem(attributes)
+      tagGroups,
+      vector: vectorizeItem(attributes, nextVocab)
     };
 
     try {
       const savedItem = await insertFoundItem(newItemPayload);
       setItems((prev) => [savedItem, ...prev]);
       setReportForm(INITIAL_REPORT_FORM);
+      setReportTagsByGroup(EMPTY_GROUP_TAGS);
+      setReportInputs(EMPTY_GROUP_INPUTS);
       setReportFeedback("SUCCESS");
       setTimeout(() => {
         setReportFeedback("");
@@ -334,11 +414,9 @@ export default function ClookPage() {
     }
   };
 
-  // Officer Verification via Server API (/api/admin/verify)
   const handleConfirmClaim = async (e) => {
     e.preventDefault();
     if (!claimModalItem || isClaiming) return;
-
     if (!passcodeInput.trim()) {
       setClaimError("Please enter the officer passcode.");
       return;
@@ -379,17 +457,23 @@ export default function ClookPage() {
 
   const renderItemIcon = (type) => {
     const t = (type || "").toLowerCase();
-    if (t.includes("tumbler")) return <GlassWater className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("umbrella")) return <Umbrella className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("calculator")) return <Calculator className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("electronic")) return <Laptop className="w-7 h-7 text-[#7B1113]" />;
-    if (t.includes("bag")) return <ShoppingBag className="w-7 h-7 text-[#7B1113]" />;
-    return <Wallet className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("tumbler") || t.includes("bottle") || t.includes("flask"))
+      return <GlassWater className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("umbrella") || t.includes("payong"))
+      return <Umbrella className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("calc"))
+      return <Calculator className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("electronic") || t.includes("fan") || t.includes("earbud") || t.includes("phone") || t.includes("powerbank"))
+      return <Laptop className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("bag") || t.includes("pouch"))
+      return <ShoppingBag className="w-7 h-7 text-[#7B1113]" />;
+    if (t.includes("id") || t.includes("wallet") || t.includes("pitaka"))
+      return <Wallet className="w-7 h-7 text-[#7B1113]" />;
+    return <Package className="w-7 h-7 text-[#7B1113]" />;
   };
 
   const renderFriendlyMatchBadge = (mathResult) => {
     if (!mathResult) return null;
-
     if (mathResult.dotProduct === 0 || mathResult.percentage === 0) {
       return (
         <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-500 border border-stone-200">
@@ -397,7 +481,6 @@ export default function ClookPage() {
         </span>
       );
     }
-
     if (mathResult.percentage >= 75) {
       return (
         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -406,7 +489,6 @@ export default function ClookPage() {
         </span>
       );
     }
-
     if (mathResult.percentage >= 45) {
       return (
         <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
@@ -414,7 +496,6 @@ export default function ClookPage() {
         </span>
       );
     }
-
     return (
       <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-600 border border-stone-200">
         {mathResult.percentage.toFixed(1)}% Low Match
@@ -422,42 +503,163 @@ export default function ClookPage() {
     );
   };
 
+  const renderClueGroupEditor = (
+    groupName,
+    selectedMap,
+    inputMap,
+    setTagMap,
+    setInputMap,
+    idPrefix
+  ) => {
+    const selectedList = selectedMap[groupName] || [];
+    const basePresets = baseFeaturesByGroup[groupName] || [];
+    const baseKeys = new Set(basePresets.map((b) => normalizeTagKey(b.id)));
+    const customSelected = selectedList.filter(
+      (tag) => !baseKeys.has(normalizeTagKey(tag))
+    );
+    const datalistId = `${idPrefix}-datalist-${groupName.toLowerCase()}`;
+
+    return (
+      <div
+        key={groupName}
+        className="bg-[#FAF8F5]/80 border border-stone-200/80 rounded-2xl p-3.5 space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113]">
+            {groupName}
+          </span>
+          {selectedList.length > 0 && (
+            <span className="text-[11px] font-bold text-stone-500">
+              {selectedList.length} selected
+            </span>
+          )}
+        </div>
+
+        <div className="flex gap-1.5">
+          <input
+            type="text"
+            list={datalistId}
+            value={inputMap[groupName] || ""}
+            onChange={(e) => {
+              setEmptyClueWarning("");
+              setInputMap((prev) => ({ ...prev, [groupName]: e.target.value }));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCustomTagToGroup(setTagMap, setInputMap, groupName, inputMap[groupName]);
+              }
+            }}
+            placeholder={GROUP_PLACEHOLDERS[groupName]}
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-stone-300 bg-white text-base sm:text-xs text-[#1F191A] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+          />
+          <button
+            type="button"
+            onClick={() =>
+              addCustomTagToGroup(setTagMap, setInputMap, groupName, inputMap[groupName])
+            }
+            className="px-3 py-2 rounded-xl bg-white hover:bg-[#7B1113] hover:text-white border border-stone-300 text-xs font-extrabold text-[#7B1113] transition-colors inline-flex items-center gap-1 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add
+          </button>
+          <datalist id={datalistId}>
+            {(autocompleteByGroup[groupName] || []).map((option) => (
+              <option key={option} value={option} />
+            ))}
+          </datalist>
+        </div>
+
+        {customSelected.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {customSelected.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#7B1113] text-white shadow-xs"
+              >
+                {tag}
+                <button
+                  type="button"
+                  onClick={() => removeTagFromGroup(setTagMap, groupName, tag)}
+                  className="hover:bg-white/20 rounded-full p-0.5"
+                  aria-label={`Remove ${tag}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-1.5">
+          {basePresets.map((feat) => {
+            const active = selectedList.some(
+              (t) => normalizeTagKey(t) === normalizeTagKey(feat.id)
+            );
+            return (
+              <button
+                key={feat.id}
+                type="button"
+                onClick={() => {
+                  setEmptyClueWarning("");
+                  toggleTagInGroup(setTagMap, groupName, feat.id);
+                }}
+                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                  active
+                    ? "bg-[#7B1113] text-white border-[#7B1113] shadow-xs"
+                    : "bg-white text-stone-700 border-stone-200 hover:border-[#7B1113]/40"
+                }`}
+              >
+                {active ? "✓ " : ""}
+                {feat.id}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const unclaimedCount = items.filter((i) => !i.claimedStatus).length;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1F191A] flex flex-col">
-      {/* =================================================================== */}
-      {/* TOP NAVIGATION BAR                                                  */}
-      {/* =================================================================== */}
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1F191A] flex flex-col overflow-x-hidden pb-20 md:pb-0">
+      {/* TOP NAVIGATION BAR */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
-            {/* Clook Brand Logo */}
+          <div className="flex items-center justify-between py-3 gap-3">
             <button
               onClick={() => setActiveTab("finder")}
-              className="flex items-center gap-3 text-left group"
+              className="flex items-center gap-2.5 sm:gap-3 text-left group min-w-0"
             >
-              <div className="w-10 h-10 rounded-2xl bg-[#7B1113] text-[#D4AF37] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#7B1113] text-[#D4AF37] flex items-center justify-center shadow-sm shrink-0">
                 <Compass className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl font-black tracking-tight text-[#7B1113]">
+                  <span className="text-lg sm:text-xl font-black tracking-tight text-[#7B1113]">
                     {BRAND.name}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-[#7B1113] border border-[#D4AF37]/40">
+                  <span className="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-[#7B1113] border border-[#D4AF37]/40">
                     Campus Lost &amp; Found
                   </span>
                 </div>
-                <p className="text-xs text-stone-500">{BRAND.tagline}</p>
+                <p className="text-[11px] sm:text-xs text-stone-500 truncate">
+                  {BRAND.tagline}
+                </p>
               </div>
             </button>
 
-            {/* Clean Navigation Pills */}
-            <nav className="flex flex-wrap items-center gap-1.5">
+            <div className="md:hidden shrink-0">
+              <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-50 text-[#7B1113] border border-[#D4AF37]/50">
+                {unclaimedCount} Found
+              </span>
+            </div>
+
+            <nav className="hidden md:flex items-center gap-1.5">
               <button
                 onClick={() => setActiveTab("finder")}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 ${
                   activeTab === "finder"
                     ? "bg-[#7B1113] text-white shadow-sm"
                     : "text-stone-600 hover:bg-stone-100"
@@ -466,10 +668,9 @@ export default function ClookPage() {
                 <Search className="w-3.5 h-3.5" />
                 Find Item
               </button>
-
               <button
                 onClick={() => setActiveTab("board")}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition-all ${
                   activeTab === "board"
                     ? "bg-[#7B1113] text-white shadow-sm"
                     : "text-stone-600 hover:bg-stone-100"
@@ -477,10 +678,9 @@ export default function ClookPage() {
               >
                 Found Board ({unclaimedCount})
               </button>
-
               <button
                 onClick={() => setActiveTab("report")}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 ${
                   activeTab === "report"
                     ? "bg-[#7B1113] text-white shadow-sm"
                     : "text-stone-600 hover:bg-stone-100"
@@ -489,13 +689,10 @@ export default function ClookPage() {
                 <PlusCircle className="w-3.5 h-3.5" />
                 Report Found
               </button>
-
-              <div className="h-5 w-px bg-stone-200 mx-1 hidden sm:block" />
-
-              {/* Single Dedicated Linear Algebra Section */}
+              <div className="h-5 w-px bg-stone-200 mx-1" />
               <button
                 onClick={() => setActiveTab("mathlab")}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 border ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 border ${
                   activeTab === "mathlab"
                     ? "bg-[#1F191A] text-[#D4AF37] border-[#1F191A] shadow-sm"
                     : "bg-amber-50/70 text-[#7B1113] border-[#D4AF37]/50 hover:bg-amber-100/70"
@@ -509,31 +706,29 @@ export default function ClookPage() {
         </div>
       </header>
 
-      {/* =================================================================== */}
-      {/* EDITORIAL HERO SECTION (NO MATH JARGON)                             */}
-      {/* =================================================================== */}
+      {/* HERO SECTION */}
       {activeTab !== "mathlab" && (
-        <section className="bg-gradient-to-br from-[#610D0F] via-[#7B1113] to-[#4A0A0B] text-white relative overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-11 relative z-10">
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+        <section className="bg-gradient-to-br from-[#610D0F] via-[#7B1113] to-[#4A0A0B] text-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
               <div className="max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#D4AF37] bg-white/10 px-3 py-1 rounded-full border border-white/15 mb-3">
+                <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#D4AF37] bg-white/10 px-3 py-1 rounded-full border border-white/15 mb-2.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   {BRAND.tagline}
                 </span>
-                <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+                <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
                   Lost something on campus?
                   <span className="block text-[#F3D77A]">
-                    Let Clook follow the clues.
+                    Describe it in your own words.
                   </span>
                 </h1>
-                <p className="text-sm sm:text-base text-red-100/90 mt-3 leading-relaxed">
+                <p className="text-xs sm:text-base text-red-100/90 mt-2.5 leading-relaxed">
                   {BRAND.description}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-3 min-w-[130px]">
+                <div className="hidden sm:block bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-3 min-w-[130px]">
                   <div className="text-[11px] uppercase tracking-wider text-red-200">
                     Waiting to Claim
                   </div>
@@ -543,9 +738,9 @@ export default function ClookPage() {
                 </div>
                 <button
                   onClick={() => setActiveTab("report")}
-                  className="bg-[#D4AF37] hover:bg-[#c59f2c] text-[#2A0607] font-extrabold text-sm px-5 py-3.5 rounded-2xl shadow-md transition-colors flex items-center gap-2"
+                  className="w-full sm:w-auto justify-center bg-[#D4AF37] hover:bg-[#c59f2c] text-[#2A0607] font-extrabold text-sm px-5 py-3 rounded-2xl shadow-md transition-colors flex items-center gap-2"
                 >
-                  Found an Item?
+                  Found an Item? Post It
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -554,39 +749,33 @@ export default function ClookPage() {
         </section>
       )}
 
-      {/* =================================================================== */}
-      {/* MAIN CONTENT AREA                                                   */}
-      {/* =================================================================== */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 1: SMART FINDER (FRIENDLY CLUE MATCHING — ZERO MATH CLUTTER)  */}
-        {/* ----------------------------------------------------------------- */}
+      {/* MAIN CONTENT */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        {/* TAB 1: FIND ITEM */}
         {activeTab === "finder" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-            {/* Left Clue Panel */}
-            <aside className="lg:col-span-4 bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden lg:sticky lg:top-24">
-              <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/70">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
+            <aside className="lg:col-span-5 xl:col-span-4 bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden lg:sticky lg:top-24">
+              <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/70">
                 <div>
                   <h2 className="text-base font-extrabold text-[#1F191A]">
-                    What clues do you remember?
+                    Describe Your Lost Item
                   </h2>
                   <p className="text-xs text-stone-500 mt-0.5">
-                    Tap any details that describe your lost item
+                    Type any exact tag or tap quick clues below
                   </p>
                 </div>
-                {selectedClueIds.length > 0 && (
+                {liveFinderTags.length > 0 && (
                   <button
                     type="button"
                     onClick={handleResetClues}
-                    className="text-xs font-bold text-[#7B1113] hover:underline inline-flex items-center gap-1"
+                    className="text-xs font-bold text-[#7B1113] hover:underline inline-flex items-center gap-1 shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Clear
                   </button>
                 )}
               </div>
 
-              <form onSubmit={handleFindMatches} className="p-6 space-y-5">
-                {/* Friendly Matching Style Toggle */}
+              <form onSubmit={handleFindMatches} className="p-4 sm:p-5 space-y-4">
                 <div className="bg-[#FAF8F5] p-1.5 rounded-2xl border border-stone-200">
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -614,39 +803,22 @@ export default function ClookPage() {
                   </div>
                   <p className="text-[11px] text-stone-500 px-2 pt-1.5 pb-0.5">
                     {scoringMode === "weighted"
-                      ? "Prioritizes unique clues like stickers, brand, or rare colors."
+                      ? "Gives more weight to unique clues like brand, stickers, or custom tags."
                       : "Treats every selected clue with equal importance."}
                   </p>
                 </div>
 
-                {/* Clue Chips by Category */}
-                <div className="space-y-4 max-h-[48vh] overflow-y-auto pr-1">
-                  {FEATURE_GROUPS.map((groupName) => (
-                    <div key={groupName}>
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
-                        {groupName}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {featuresByGroup[groupName].map((feat) => {
-                          const active = Boolean(clueMap[feat.id]);
-                          return (
-                            <button
-                              key={feat.id}
-                              type="button"
-                              onClick={() => handleToggleClue(feat.id)}
-                              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                                active
-                                  ? "bg-[#7B1113] text-white border-[#7B1113] shadow-xs"
-                                  : "bg-white text-stone-700 border-stone-200 hover:border-[#7B1113]/40 hover:bg-stone-50"
-                              }`}
-                            >
-                              {feat.id}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                <div className="space-y-3 lg:max-h-[52vh] lg:overflow-y-auto lg:pr-1">
+                  {FEATURE_GROUPS.map((groupName) =>
+                    renderClueGroupEditor(
+                      groupName,
+                      finderTagsByGroup,
+                      finderInputs,
+                      setFinderTagsByGroup,
+                      setFinderInputs,
+                      "finder"
+                    )
+                  )}
                 </div>
 
                 {emptyClueWarning && (
@@ -662,31 +834,30 @@ export default function ClookPage() {
                 >
                   <Search className="w-4 h-4 text-[#D4AF37]" />
                   Find Matching Items
-                  {selectedClueIds.length > 0 && (
+                  {liveFinderTags.length > 0 && (
                     <span className="bg-white/20 text-xs px-2 py-0.5 rounded-full">
-                      {selectedClueIds.length}
+                      {liveFinderTags.length}
                     </span>
                   )}
                 </button>
               </form>
             </aside>
 
-            {/* Right Results Column */}
-            <section className="lg:col-span-8 space-y-4">
-              {activeQueryVector ? (
+            <section className="lg:col-span-7 xl:col-span-8 space-y-4">
+              {activeQueryTags.length > 0 ? (
                 <div className="bg-white border-2 border-[#D4AF37] rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113] flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                      <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0" />
                       Closest Matches Ranked for You
                     </div>
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {selectedClueIds.map((clue) => (
+                      {activeQueryTags.map((tag) => (
                         <span
-                          key={clue}
+                          key={`${tag.group}-${tag.label}`}
                           className="text-xs font-semibold bg-amber-50 text-[#7B1113] px-2.5 py-0.5 rounded-full border border-[#D4AF37]/40"
                         >
-                          {clue}
+                          {tag.label}
                         </span>
                       ))}
                     </div>
@@ -694,14 +865,14 @@ export default function ClookPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => setActiveTab("mathlab")}
-                      className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 inline-flex items-center gap-1.5"
+                      className="flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 inline-flex items-center gap-1.5"
                     >
                       <FlaskConical className="w-3.5 h-3.5 text-[#7B1113]" />
                       See Math
                     </button>
                     <button
                       onClick={handleResetClues}
-                      className="px-3 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-xs font-bold text-stone-600"
+                      className="flex-1 sm:flex-none px-3 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-xs font-bold text-stone-600"
                     >
                       Clear
                     </button>
@@ -714,8 +885,7 @@ export default function ClookPage() {
                       Recently Turned-In Campus Items
                     </h3>
                     <p className="text-xs text-stone-500">
-                      Showing {finderResults.length} item(s). Select clues on the left to rank
-                      the best matches.
+                      Showing {finderResults.length} item(s). Add clues to rank the best matches.
                     </p>
                   </div>
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-600 cursor-pointer">
@@ -725,7 +895,7 @@ export default function ClookPage() {
                       onChange={(e) => setShowClaimedItems(e.target.checked)}
                       className="w-4 h-4 accent-[#7B1113] rounded"
                     />
-                    Show claimed items
+                    Show claimed
                   </label>
                 </div>
               )}
@@ -747,9 +917,8 @@ export default function ClookPage() {
                           : "border-stone-200 hover:border-[#7B1113]/35 shadow-xs"
                       }`}
                     >
-                      <div className="p-5 flex flex-col sm:flex-row gap-4">
-                        {/* Category Visual */}
-                        <div className="w-full sm:w-24 h-24 rounded-2xl bg-gradient-to-br from-red-50 to-amber-50/80 border border-amber-200/60 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="p-4 sm:p-5 flex flex-col sm:flex-row gap-4">
+                        <div className="w-full sm:w-24 h-20 sm:h-24 rounded-2xl bg-gradient-to-br from-red-50 to-amber-50/80 border border-amber-200/60 flex items-center justify-center shrink-0 overflow-hidden">
                           {item.imageUrl ? (
                             <img
                               src={item.imageUrl}
@@ -757,21 +926,20 @@ export default function ClookPage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="flex flex-col items-center gap-1">
+                            <div className="flex sm:flex-col items-center gap-2 sm:gap-1 px-3">
                               {renderItemIcon(item.type)}
-                              <span className="text-[10px] font-bold uppercase text-stone-500">
+                              <span className="text-[11px] sm:text-[10px] font-bold uppercase text-stone-500 truncate max-w-[140px] sm:max-w-[80px]">
                                 {item.type}
                               </span>
                             </div>
                           )}
                         </div>
 
-                        {/* Details */}
                         <div className="flex-1 min-w-0 space-y-2.5">
                           <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div>
+                            <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h4 className="text-base font-extrabold text-[#1F191A]">
+                                <h4 className="text-base font-extrabold text-[#1F191A] break-words">
                                   {item.title}
                                 </h4>
                                 {item.claimedStatus && (
@@ -787,7 +955,6 @@ export default function ClookPage() {
                             {renderFriendlyMatchBadge(mathResult)}
                           </div>
 
-                          {/* Plain-English Matching Clues */}
                           {mathResult && mathResult.matchedFeatures.length > 0 && (
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-[11px] font-bold text-emerald-800">
@@ -805,23 +972,22 @@ export default function ClookPage() {
                           )}
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-stone-600">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <MapPin className="w-3.5 h-3.5 text-[#7B1113] shrink-0" />
                               <span className="truncate">
                                 <strong>Found:</strong> {item.location}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                               <span className="truncate">
                                 <strong>Claim at:</strong> {item.claimLocation}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <Tag className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                               <span className="truncate">
-                                <strong>Brand:</strong> {item.brand || "Generic"} •{" "}
-                                {item.marks}
+                                <strong>Brand:</strong> {item.brand || "Generic"} • {item.marks}
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5">
@@ -832,14 +998,24 @@ export default function ClookPage() {
                             </div>
                           </div>
 
-                          <div className="pt-2.5 border-t border-stone-100 flex items-center justify-end">
+                          <div className="pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-1">
+                              {(item.attributes || []).slice(0, 6).map((attr) => (
+                                <span
+                                  key={attr}
+                                  className="text-[10px] font-semibold bg-stone-100 text-stone-600 px-2 py-0.5 rounded-full"
+                                >
+                                  {attr}
+                                </span>
+                              ))}
+                            </div>
                             <button
                               onClick={() => {
                                 setClaimModalItem(item);
                                 setPasscodeInput("");
                                 setClaimError("");
                               }}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-stone-200/70 border border-stone-300 text-xs font-bold text-[#1F191A] transition-colors"
+                              className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-stone-200/70 border border-stone-300 text-xs font-bold text-[#1F191A] transition-colors"
                             >
                               <Eye className="w-3.5 h-3.5 text-[#7B1113]" />
                               How to Claim
@@ -855,9 +1031,7 @@ export default function ClookPage() {
           </div>
         )}
 
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 2: CAMPUS FOUND BOARD (CLEAN BROWSING + KEYWORD SEARCH)       */}
-        {/* ----------------------------------------------------------------- */}
+        {/* TAB 2: CAMPUS FOUND BOARD */}
         {activeTab === "board" && (
           <div className="space-y-5">
             <div className="bg-white rounded-3xl border border-stone-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -865,10 +1039,10 @@ export default function ClookPage() {
                 <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Quick search (e.g. Aquaflask, Casio, Library, payong)..."
+                  placeholder="Search anything (e.g. Aquaflask, keys, Jisulife, Library)..."
                   value={boardSearchText}
                   onChange={(e) => setBoardSearchText(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                 />
               </div>
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-600 cursor-pointer">
@@ -882,7 +1056,7 @@ export default function ClookPage() {
               </label>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {boardItems.map((item) => (
                 <article
                   key={item.id}
@@ -906,6 +1080,16 @@ export default function ClookPage() {
                       <p className="text-xs text-stone-500 mt-1 line-clamp-2">
                         {item.brandDescription}
                       </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {(item.attributes || []).slice(0, 5).map((attr) => (
+                        <span
+                          key={attr}
+                          className="text-[10px] font-semibold bg-[#FAF8F5] text-stone-600 px-2 py-0.5 rounded-full border border-stone-200"
+                        >
+                          {attr}
+                        </span>
+                      ))}
                     </div>
                     <div className="space-y-1 text-xs text-stone-600 pt-1">
                       <div className="flex items-center gap-1.5">
@@ -935,39 +1119,36 @@ export default function ClookPage() {
           </div>
         )}
 
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 3: REPORT FOUND ITEM (SIMPLE & PRIVACY-SAFE)                  */}
-        {/* ----------------------------------------------------------------- */}
+        {/* TAB 3: REPORT FOUND ITEM */}
         {activeTab === "report" && (
           <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden">
-            <div className="bg-stone-50 px-6 py-5 border-b border-stone-200 flex items-center justify-between">
+            <div className="bg-stone-50 px-5 sm:px-6 py-4 sm:py-5 border-b border-stone-200 flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg font-extrabold text-[#7B1113]">
+                <h3 className="text-base sm:text-lg font-extrabold text-[#7B1113]">
                   Report a Found Item on Clook
                 </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Help return a classmate&apos;s belongings. Please omit personal names or ID
-                  numbers (RA 10173).
+                  Add exact custom tags for any item found on campus. Omit personal names or ID numbers (RA 10173).
                 </p>
               </div>
               <button
                 onClick={() => setActiveTab("finder")}
-                className="text-xs font-bold text-stone-500 hover:text-[#7B1113]"
+                className="text-xs font-bold text-stone-500 hover:text-[#7B1113] shrink-0"
               >
                 ← Back
               </button>
             </div>
 
-            <form onSubmit={handleReportSubmit} className="p-6 space-y-5">
+            <form onSubmit={handleReportSubmit} className="p-5 sm:p-6 space-y-5">
               {reportFeedback === "SUCCESS" && (
                 <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5" />
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
                   Thank you! Your found item is now live on Clook.
                 </div>
               )}
               {reportFeedback && reportFeedback !== "SUCCESS" && (
                 <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-sm font-semibold flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5" />
+                  <AlertTriangle className="w-5 h-5 shrink-0" />
                   {reportFeedback}
                 </div>
               )}
@@ -980,94 +1161,12 @@ export default function ClookPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g., Black Aquaflask 32oz with Stickers"
+                    placeholder="e.g., Cream Jisulife Mini Fan with Keychain"
                     value={reportForm.title}
-                    onChange={(e) =>
-                      setReportForm({ ...reportForm, title: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    onChange={(e) => setReportForm({ ...reportForm, title: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
-                    Category
-                  </label>
-                  <select
-                    value={reportForm.type}
-                    onChange={(e) =>
-                      setReportForm({ ...reportForm, type: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
-                  >
-                    {featuresByGroup.Type.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
-                    Color
-                  </label>
-                  <select
-                    value={reportForm.color}
-                    onChange={(e) =>
-                      setReportForm({ ...reportForm, color: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
-                  >
-                    {featuresByGroup.Color.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
-                    Brand
-                  </label>
-                  <select
-                    value={reportForm.brand}
-                    onChange={(e) =>
-                      setReportForm({ ...reportForm, brand: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
-                  >
-                    {featuresByGroup.Brand.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
-                    Campus Building / Area
-                  </label>
-                  <select
-                    value={reportForm.locationCategory}
-                    onChange={(e) =>
-                      setReportForm({
-                        ...reportForm,
-                        locationCategory: e.target.value
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
-                  >
-                    {featuresByGroup.Location.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
                     Exact Spot Found *
@@ -1075,50 +1174,36 @@ export default function ClookPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g., Main Library 2nd Floor Study Table"
+                    placeholder="e.g., Campus Lagoon Bench near Kiosk 2"
                     value={reportForm.location}
-                    onChange={(e) =>
-                      setReportForm({ ...reportForm, location: e.target.value })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    onChange={(e) => setReportForm({ ...reportForm, location: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
+              </div>
 
-                <div className="sm:col-span-2 bg-[#FAF8F5] border border-stone-200 rounded-2xl p-4 space-y-2.5">
-                  <div className="text-xs font-bold uppercase text-stone-600">
-                    Visible Marks (Optional)
+              <div className="space-y-3">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-stone-700">
+                    Item Clue Tags (Type Custom Tags or Tap Quick Options)
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {featuresByGroup.Marks.map((mark) => {
-                      const active = reportForm.selectedMarks.includes(mark.id);
-                      return (
-                        <button
-                          type="button"
-                          key={mark.id}
-                          onClick={() => handleToggleReportMark(mark.id)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                            active
-                              ? "bg-[#7B1113] text-white border-[#7B1113]"
-                              : "bg-white text-stone-700 border-stone-300 hover:bg-stone-100"
-                          }`}
-                        >
-                          {active ? "✓ " : "+ "}
-                          {mark.id}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Short public clue (keep secret details for verification)..."
-                    value={reportForm.marksNote}
-                    onChange={(e) =>
-                      setReportForm({ ...reportForm, marksNote: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
-                  />
+                  <p className="text-xs text-stone-500">
+                    These tags help owners find their item automatically when searching.
+                  </p>
                 </div>
+                {FEATURE_GROUPS.map((groupName) =>
+                  renderClueGroupEditor(
+                    groupName,
+                    reportTagsByGroup,
+                    reportInputs,
+                    setReportTagsByGroup,
+                    setReportInputs,
+                    "report"
+                  )
+                )}
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
                     Turned Over At (Claim Desk)
@@ -1129,10 +1214,9 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, claimLocation: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
-
                 <div>
                   <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
                     Date Found
@@ -1143,23 +1227,37 @@ export default function ClookPage() {
                     onChange={(e) =>
                       setReportForm({ ...reportForm, dateFound: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold uppercase text-stone-500 mb-1">
+                    Short Public Description (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="General appearance (keep hidden verification details private)..."
+                    value={reportForm.brandDescription}
+                    onChange={(e) =>
+                      setReportForm({ ...reportForm, brandDescription: e.target.value })
+                    }
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setActiveTab("finder")}
-                  className="px-4 py-2.5 rounded-xl border border-stone-300 text-sm font-bold text-stone-600 hover:bg-stone-100"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-stone-300 text-sm font-bold text-stone-600 hover:bg-stone-100"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingReport}
-                  className="px-6 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-sm font-extrabold shadow-sm"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-sm font-extrabold shadow-sm"
                 >
                   {isSubmittingReport ? "Posting..." : "Post Found Item"}
                 </button>
@@ -1168,59 +1266,52 @@ export default function ClookPage() {
           </div>
         )}
 
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 4: DEDICATED MATH LAB (ALL LINEAR ALGEBRA LIVES HERE!)        */}
-        {/* ----------------------------------------------------------------- */}
+        {/* TAB 4: DEDICATED MATH LAB */}
         {activeTab === "mathlab" && (
-          <div className="space-y-6">
-            {/* Dark Academic Banner */}
-            <div className="bg-[#1F191A] text-white rounded-3xl p-6 sm:p-8 border-b-4 border-[#D4AF37] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-5 sm:space-y-6">
+            <div className="bg-[#1F191A] text-white rounded-3xl p-5 sm:p-8 border-b-4 border-[#D4AF37] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#D4AF37] mb-2">
-                  <FlaskConical className="w-4 h-4" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#D4AF37] mb-2">
+                  <FlaskConical className="w-4 h-4 shrink-0" />
                   Linear Algebra with Software Simulation • Under the Hood
                 </span>
-                <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+                <h2 className="text-xl sm:text-3xl font-black tracking-tight">
                   Clook Linear Algebra Math Lab
                 </h2>
-                <p className="text-sm text-stone-300 mt-1.5 max-w-2xl">
-                  All vectors, matrices, rarity weights, and Cosine Similarity formulas are
-                  isolated here for grading and transparency—keeping the main student app
-                  clean and easy to use.
+                <p className="text-xs sm:text-sm text-stone-300 mt-1.5 max-w-2xl">
+                  All vectors, dynamic matrices, rarity weights, and Cosine Similarity proofs live here so the main student experience stays clean and approachable.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2.5 shrink-0">
+              <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
                 <button
                   onClick={() => setIsMatrixModalOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#c59f2c] text-[#1F191A] font-extrabold text-xs sm:text-sm inline-flex items-center gap-2"
+                  className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#c59f2c] text-[#1F191A] font-extrabold text-xs sm:text-sm inline-flex items-center gap-2"
                 >
                   <Grid3X3 className="w-4 h-4" />
-                  Open Matrix Inspector ({unclaimedCount} × {VECTOR_DIMENSION})
+                  Matrix Inspector ({unclaimedCount} × {activeVocabulary.length})
                 </button>
                 <button
                   onClick={handleLoadDefenseSample}
-                  className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm"
                 >
                   Load Defense Test Query
                 </button>
               </div>
             </div>
 
-            {/* Formulas & Controls Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
               <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-2">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[#7B1113]">
-                  1. Vector Space &amp; Matrix Scoring
+                  1. Dynamic Vector Space (ℝ^{activeVocabulary.length})
                 </div>
                 <div className="font-mono text-sm font-bold text-stone-900 bg-[#FAF8F5] px-3 py-2 rounded-xl border border-stone-200">
                   s = F̂ · q̂
                 </div>
                 <p className="text-xs text-stone-600 leading-relaxed">
-                  Every item is encoded in <strong>{VECTOR_DIMENSION} dimensions</strong>{" "}
-                  (Type, Color, Marks, Location, Brand). All {unclaimedCount} unclaimed items
-                  form Matrix <strong>F</strong>, row-normalized to <strong>F̂</strong> and
-                  multiplied by <strong>q̂</strong> using manual JavaScript loops.
+                  Starts with 26 base features and dynamically appends custom user tags (currently{" "}
+                  <strong>{Math.max(0, activeVocabulary.length - 26)} custom</strong> dimensions). All{" "}
+                  {unclaimedCount} items are scored in one matrix-vector product.
                 </p>
               </div>
 
@@ -1232,12 +1323,8 @@ export default function ClookPage() {
                   wⱼ = ln((N + 1) / (nⱼ + 1)) + 1
                 </div>
                 <p className="text-xs text-stone-600 leading-relaxed">
-                  With <strong>N = {rarityStats.N}</strong> active items, rarer clues receive
-                  higher weights. Weighted similarity uses{" "}
-                  <code className="font-mono font-bold">
-                    Σ(wⱼqⱼfⱼ) / (√Σ(wⱼqⱼ²)·√Σ(wⱼfⱼ²))
-                  </code>
-                  .
+                  With <strong>N = {rarityStats.N}</strong> unclaimed items, rare clues and custom tags earn higher weights via{" "}
+                  <code className="font-mono font-bold">Σ(wⱼqⱼfⱼ) / (√Σ(wⱼqⱼ²)·√Σ(wⱼfⱼ²))</code>.
                 </p>
               </div>
 
@@ -1269,63 +1356,55 @@ export default function ClookPage() {
                   </button>
                 </div>
                 <div className="text-[11px] font-mono bg-stone-900 text-[#F3D77A] p-2.5 rounded-xl break-all">
-                  q = {formatVector(mathLabQuery || liveQueryVector)}
+                  q ({activeVocabulary.length}-dim) = {formatVector(liveQueryVector)}
                 </div>
               </div>
             </div>
 
-            {/* Live Computations Table */}
             <div className="bg-white rounded-3xl border border-stone-200 overflow-hidden shadow-xs">
-              <div className="px-6 py-4 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#1F191A]">
-                    Live Vector Computation Results ({scoringMode === "weighted" ? "IDF Weighted" : "Basic Cosine"})
-                  </h3>
-                  <p className="text-xs text-stone-500">
-                    Click &ldquo;View Full Proof&rdquo; on any row to inspect the complete
-                    dot product, norms, and copyable exam breakdown.
-                  </p>
-                </div>
+              <div className="px-5 sm:px-6 py-4 bg-stone-50 border-b border-stone-200">
+                <h3 className="text-sm font-extrabold text-[#1F191A]">
+                  Live Computation Table ({scoringMode === "weighted" ? "IDF Weighted" : "Basic Cosine"})
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Swipe sideways on mobile. Tap &ldquo;Proof&rdquo; for step-by-step math.
+                </p>
               </div>
 
-              {!mathLabQuery ? (
-                <div className="p-10 text-center space-y-3">
+              {activeMathTags.length === 0 ? (
+                <div className="p-8 sm:p-10 text-center space-y-3">
                   <p className="text-sm text-stone-600">
-                    No active query vector yet. Select clues on the{" "}
-                    <strong>Find Item</strong> tab or click below to load the standard test
-                    query.
+                    No active query yet. Add clues on the <strong>Find Item</strong> tab or load the defense test query below.
                   </p>
                   <button
                     onClick={handleLoadDefenseSample}
-                    className="px-5 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] text-white text-xs font-extrabold"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] text-white text-xs font-extrabold"
                   >
                     Load Query: Tumbler + Black + Stickers + Main Library + Aquaflask
                   </button>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left border-collapse">
+                  <table className="w-full text-xs text-left border-collapse min-w-[600px]">
                     <thead className="bg-stone-100 text-stone-600 font-bold uppercase">
                       <tr>
                         <th className="py-3 px-4 border-b">Rank</th>
                         <th className="py-3 px-4 border-b">Item Title</th>
-                        <th className="py-3 px-3 border-b text-right">Dot Product</th>
-                        <th className="py-3 px-3 border-b text-right">‖q‖ × ‖f‖</th>
+                        <th className="py-3 px-3 border-b text-right">Dot</th>
+                        <th className="py-3 px-3 border-b text-right">‖q‖×‖f‖</th>
                         <th className="py-3 px-3 border-b text-right">cos(θ)</th>
                         <th className="py-3 px-4 border-b text-right">Match %</th>
-                        <th className="py-3 px-4 border-b text-right">Proof</th>
+                        <th className="py-3 px-4 border-b text-right">Steps</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 font-mono">
                       {mathLabResults.map(({ item, mathResult }, idx) => (
                         <tr key={item.id} className="hover:bg-stone-50">
                           <td className="py-3 px-4 font-bold text-stone-400">#{idx + 1}</td>
-                          <td className="py-3 px-4 font-sans font-bold text-stone-800">
+                          <td className="py-3 px-4 font-sans font-bold text-stone-800 max-w-[220px] truncate">
                             {item.title}
                           </td>
-                          <td className="py-3 px-3 text-right">
-                            {mathResult.dotProduct.toFixed(4)}
-                          </td>
+                          <td className="py-3 px-3 text-right">{mathResult.dotProduct.toFixed(4)}</td>
                           <td className="py-3 px-3 text-right text-stone-500">
                             {mathResult.denominator.toFixed(4)}
                           </td>
@@ -1337,16 +1416,10 @@ export default function ClookPage() {
                           </td>
                           <td className="py-3 px-4 text-right font-sans">
                             <button
-                              onClick={() =>
-                                setMathModalData({
-                                  isOpen: true,
-                                  item,
-                                  mathResult
-                                })
-                              }
+                              onClick={() => setMathModalData({ isOpen: true, item, mathResult })}
                               className="px-3 py-1.5 rounded-lg bg-[#7B1113] hover:bg-[#5e0c0e] text-white text-xs font-bold"
                             >
-                              View Full Proof
+                              Proof
                             </button>
                           </td>
                         </tr>
@@ -1360,28 +1433,67 @@ export default function ClookPage() {
         )}
       </main>
 
-      {/* =================================================================== */}
-      {/* FOOTER                                                              */}
-      {/* =================================================================== */}
+      {/* FOOTER */}
       <footer className="bg-white border-t border-stone-200 py-5 px-4 text-xs text-stone-500">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <div>
             <strong className="text-[#7B1113]">{BRAND.name}</strong> — {BRAND.tagline}
           </div>
-          <div>
-            Campus Lost &amp; Found • Group 4 • Privacy-Safe Demo (RA 10173)
-          </div>
+          <div>Campus Lost &amp; Found • Group 4 • Privacy-Safe Demo (RA 10173)</div>
         </div>
       </footer>
 
-      {/* =================================================================== */}
-      {/* MODALS                                                              */}
-      {/* =================================================================== */}
+      {/* MOBILE BOTTOM NAVIGATION */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 px-2 py-1.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+      >
+        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+          <button
+            onClick={() => setActiveTab("finder")}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+              activeTab === "finder" ? "text-[#7B1113] bg-red-50" : "text-stone-500"
+            }`}
+          >
+            <Search className="w-5 h-5 mb-0.5" />
+            Find
+          </button>
+          <button
+            onClick={() => setActiveTab("board")}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+              activeTab === "board" ? "text-[#7B1113] bg-red-50" : "text-stone-500"
+            }`}
+          >
+            <Compass className="w-5 h-5 mb-0.5" />
+            Board
+          </button>
+          <button
+            onClick={() => setActiveTab("report")}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+              activeTab === "report" ? "text-[#7B1113] bg-red-50" : "text-stone-500"
+            }`}
+          >
+            <PlusCircle className="w-5 h-5 mb-0.5" />
+            Report
+          </button>
+          <button
+            onClick={() => setActiveTab("mathlab")}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+              activeTab === "mathlab" ? "text-[#D4AF37] bg-[#1F191A]" : "text-stone-500"
+            }`}
+          >
+            <FlaskConical className="w-5 h-5 mb-0.5" />
+            Math Lab
+          </button>
+        </div>
+      </nav>
+
+      {/* MODALS */}
       <MathExplanationModal
         isOpen={mathModalData.isOpen}
         onClose={() => setMathModalData({ isOpen: false, item: null, mathResult: null })}
         item={mathModalData.item}
-        queryVector={mathLabQuery || liveQueryVector}
+        queryVector={liveQueryVector}
         mathResult={mathModalData.mathResult}
       />
 
@@ -1389,31 +1501,31 @@ export default function ClookPage() {
         isOpen={isMatrixModalOpen}
         onClose={() => setIsMatrixModalOpen(false)}
         items={items}
-        queryVector={mathLabQuery || liveQueryVector}
+        queryTags={activeMathTags}
         scoringMode={scoringMode}
       />
 
-      {/* Claim Details & Officer Verification Modal */}
       {claimModalItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F191A]/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1F191A]/75 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg overflow-hidden">
-            <div className="bg-[#7B1113] text-white px-6 py-4 flex items-center justify-between">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="bg-[#7B1113] text-white px-5 sm:px-6 py-4 flex items-center justify-between border-b-4 border-[#D4AF37] shrink-0">
               <h3 className="font-extrabold text-base">Claim Details</h3>
               <button
                 onClick={() => setClaimModalItem(null)}
-                className="p-1 rounded-lg hover:bg-white/15"
+                className="p-1.5 rounded-xl hover:bg-white/15 transition-colors"
+                aria-label="Close Claim Details"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-sm text-stone-700">
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 text-sm text-stone-700">
               <div>
-                <h4 className="font-extrabold text-lg text-[#1F191A]">
+                <h4 className="font-extrabold text-lg text-[#1F191A] break-words">
                   {claimModalItem.title}
                 </h4>
                 <p className="text-xs text-stone-500 mt-0.5">
@@ -1423,9 +1535,7 @@ export default function ClookPage() {
 
               <div className="bg-amber-50/90 border border-[#D4AF37]/50 rounded-2xl p-4 space-y-2 text-xs">
                 <div>
-                  <span className="font-bold text-[#7B1113] uppercase">
-                    Where to Claim:
-                  </span>
+                  <span className="font-bold text-[#7B1113] uppercase">Where to Claim:</span>
                   <div className="text-sm font-extrabold text-[#1F191A] mt-0.5">
                     {claimModalItem.claimLocation}
                   </div>
@@ -1437,17 +1547,19 @@ export default function ClookPage() {
                   <strong>Date Found:</strong> {claimModalItem.dateFound}
                 </div>
                 <div>
+                  <strong>Brand:</strong> {claimModalItem.brand || "Generic"}
+                </div>
+                <div>
                   <strong>Visible Marks:</strong> {claimModalItem.marks}
                 </div>
                 <p className="pt-2 border-t border-amber-200 text-stone-600">
-                  Bring your University ID and be ready to describe specific details of the
-                  item to the officer on duty.
+                  Bring your University ID and be ready to describe specific details of the item to the guard or staff on duty.
                 </p>
               </div>
 
               {claimModalItem.claimedStatus ? (
                 <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   This item has already been returned to its owner.
                 </div>
               ) : (
@@ -1456,10 +1568,10 @@ export default function ClookPage() {
                   className="bg-[#FAF8F5] border border-stone-200 rounded-2xl p-4 space-y-3"
                 >
                   <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
-                    <Lock className="w-3.5 h-3.5 text-[#7B1113]" />
+                    <Lock className="w-3.5 h-3.5 text-[#7B1113] shrink-0" />
                     Guard / Officer Action: Mark as Returned
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="password"
                       placeholder="Enter Officer Passcode..."
@@ -1468,12 +1580,12 @@ export default function ClookPage() {
                         setPasscodeInput(e.target.value);
                         setClaimError("");
                       }}
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-stone-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-stone-300 text-base sm:text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#7B1113]"
                     />
                     <button
                       type="submit"
                       disabled={isClaiming}
-                      className="px-4 py-2 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-xs font-bold"
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5e0c0e] disabled:opacity-50 text-white text-xs font-bold transition-colors"
                     >
                       {isClaiming ? "Checking..." : "Confirm"}
                     </button>

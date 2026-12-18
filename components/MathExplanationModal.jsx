@@ -17,8 +17,10 @@ export default function MathExplanationModal({
   if (!isOpen || !item || !mathResult) return null;
 
   const isWeighted = mathResult.mode === "weighted";
+  const activeDim = mathResult.dimension || mathResult.termDetails.length;
+  const displayQueryVec = mathResult.queryVector || queryVector || [];
+  const displayFoundVec = mathResult.foundVector || item.vector || [];
 
-  // Show only active dimensions (q_j > 0 or f_j > 0) by default for clarity
   const visibleRows = showAllRows
     ? mathResult.termDetails
     : mathResult.termDetails.filter((r) => r.qVal > 0 || r.fVal > 0);
@@ -33,33 +35,32 @@ export default function MathExplanationModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F191A]/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1F191A]/75 backdrop-blur-sm p-0 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#7B1113] text-white px-6 py-4 flex items-center justify-between border-b-4 border-[#D4AF37]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#D4AF37]">
+        <div className="bg-[#7B1113] text-white px-4 sm:px-6 py-4 flex items-center justify-between border-b-4 border-[#D4AF37] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#D4AF37] shrink-0">
               <Calculator className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-lg font-extrabold tracking-tight">
-                Step-by-Step Linear Algebra Breakdown
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
+                Step-by-Step Linear Algebra Proof
               </h2>
-              <p className="text-xs text-red-100">
-                Mode:{" "}
+              <p className="text-xs text-red-100 truncate">
                 <strong className="text-[#D4AF37]">
                   {isWeighted ? "Weighted (IDF Rarity)" : "Basic (Unweighted)"}
                 </strong>{" "}
-                • Item: <span className="font-semibold">{item.title}</span>
+                • {item.title}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/15 transition-colors"
+            className="p-2 rounded-xl hover:bg-white/15 transition-colors shrink-0"
             aria-label="Close Math Modal"
           >
             <X className="w-5 h-5" />
@@ -67,32 +68,32 @@ export default function MathExplanationModal({
         </div>
 
         {/* Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6 text-stone-800">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-stone-800">
           {/* Core Formula Banner */}
           <div className="bg-amber-50/80 border border-[#D4AF37]/50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <span className="text-xs font-bold uppercase tracking-wider text-[#7B1113] flex items-center gap-1.5">
-                <Sigma className="w-4 h-4" />
+                <Sigma className="w-4 h-4 shrink-0" />
                 {isWeighted
                   ? "IDF Rarity Weighted Cosine Similarity"
                   : "Basic (Unweighted) Cosine Similarity"}
               </span>
-              <div className="mt-1.5 font-mono text-sm sm:text-base font-bold text-stone-900">
+              <div className="mt-1.5 font-mono text-xs sm:text-base font-bold text-stone-900 break-words">
                 {isWeighted
                   ? "cos(θ) = Σ(wⱼ · qⱼ · fⱼ) / (√Σ(wⱼ · qⱼ²) × √Σ(wⱼ · fⱼ²))"
                   : "cos(θ) = (q · f) / (‖q‖ × ‖f‖) = (F̂ · q̂)ᵢ"}
               </div>
               <p className="text-xs text-stone-600 mt-1">
-                {isWeighted
-                  ? `Rarity weight wⱼ = ln((N + 1) / (nⱼ + 1)) + 1 where N = ${mathResult.N} unclaimed items. Computed via matrix-vector product F̂_w · q̂_w.`
-                  : "All feature weights wⱼ = 1.0. Computed across all items simultaneously via normalized matrix-vector product F̂ · q̂."}
+                Active vector space: <strong>ℝ^{activeDim}</strong> (26 base +{" "}
+                {Math.max(0, activeDim - 26)} custom tag dimensions).
+                {isWeighted && ` Rarity weight wⱼ = ln((N + 1) / (nⱼ + 1)) + 1 with N = ${mathResult.N}.`}
               </p>
             </div>
             <div className="text-left sm:text-right shrink-0">
               <div className="text-xs uppercase font-semibold text-stone-500">
                 Computed Match
               </div>
-              <div className="text-3xl font-extrabold text-[#7B1113]">
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#7B1113]">
                 {mathResult.percentage.toFixed(1)}%
               </div>
               <div className="text-xs font-mono text-stone-500">
@@ -102,21 +103,21 @@ export default function MathExplanationModal({
           </div>
 
           {/* Raw Vectors */}
-          <div className="bg-[#FAF8F5] border border-stone-200 rounded-2xl p-4 space-y-2 font-mono text-xs overflow-x-auto">
-            <div>
+          <div className="bg-[#FAF8F5] border border-stone-200 rounded-2xl p-3.5 sm:p-4 space-y-2 font-mono text-[11px] sm:text-xs overflow-x-auto">
+            <div className="break-all">
               <span className="font-sans font-bold text-stone-700 mr-2">
-                Query Vector q (26-dim):
+                Query Vector q ({activeDim}-dim):
               </span>
               <code className="text-[#7B1113] font-bold">
-                {formatVector(queryVector)}
+                {formatVector(displayQueryVec)}
               </code>
             </div>
-            <div>
+            <div className="break-all">
               <span className="font-sans font-bold text-stone-700 mr-2">
-                Found Vector f (26-dim):
+                Found Vector f ({activeDim}-dim):
               </span>
               <code className="text-stone-900 font-bold">
-                {formatVector(item.vector)}
+                {formatVector(displayFoundVec)}
               </code>
             </div>
           </div>
@@ -124,24 +125,24 @@ export default function MathExplanationModal({
           {/* Step 1: Feature-by-Feature Table */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <h3 className="text-sm font-bold text-[#7B1113] uppercase tracking-wider">
-                Step 1: Feature Comparison ({visibleRows.length} of 26 dimensions shown)
+              <h3 className="text-xs sm:text-sm font-bold text-[#7B1113] uppercase tracking-wider">
+                Step 1: Feature Comparison ({visibleRows.length} of {activeDim} shown)
               </h3>
               <button
                 onClick={() => setShowAllRows((prev) => !prev)}
-                className="text-xs font-bold px-3 py-1 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-700"
+                className="text-xs font-bold px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-700"
               >
-                {showAllRows ? "Show Active Features Only" : "Show All 26 Dimensions"}
+                {showAllRows ? "Active Only" : `Show All ${activeDim}`}
               </button>
             </div>
 
             <div className="overflow-x-auto border border-stone-200 rounded-2xl">
-              <table className="w-full text-xs text-left border-collapse">
+              <table className="w-full text-xs text-left border-collapse min-w-[500px]">
                 <thead className="bg-stone-100 text-stone-700 font-semibold">
                   <tr>
                     <th className="py-2 px-2.5 border-b">Idx</th>
                     <th className="py-2 px-2.5 border-b">Feature</th>
-                    <th className="py-2 px-2 border-b text-center">nⱼ / N</th>
+                    <th className="py-2 px-2 border-b text-center">nⱼ/N</th>
                     <th className="py-2 px-2 border-b text-center">wⱼ</th>
                     <th className="py-2 px-2 border-b text-center">qⱼ</th>
                     <th className="py-2 px-2 border-b text-center">fⱼ</th>
@@ -167,6 +168,11 @@ export default function MathExplanationModal({
                         )}
                         <span className="font-semibold">{row.id}</span>
                         <span className="text-[10px] text-stone-400">({row.group})</span>
+                        {row.isCustom && (
+                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                            Custom
+                          </span>
+                        )}
                       </td>
                       <td className="py-2 px-2 text-center text-stone-500">
                         {row.countInCorpus}/{mathResult.N}
@@ -191,10 +197,10 @@ export default function MathExplanationModal({
           </div>
 
           {/* Steps 2, 3, 4 Arithmetic Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <div className="bg-[#FAF8F5] border border-stone-200 rounded-2xl p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-[#7B1113]">
-                Step 2: Numerator (Dot Product)
+                Step 2: Dot Product
               </div>
               <div className="text-xs font-mono text-stone-600 mt-2">
                 {isWeighted ? "Σ (wⱼ · qⱼ · fⱼ)" : "q · f = Σ (qⱼ · fⱼ)"}
@@ -216,7 +222,7 @@ export default function MathExplanationModal({
                 Step 3: Euclidean Norms
               </div>
               <div className="mt-2 space-y-2 text-xs font-mono">
-                <div>
+                <div className="break-words">
                   <span className="font-bold text-stone-800">
                     {isWeighted ? "‖q_w‖" : "‖q‖"}
                   </span>{" "}
@@ -230,7 +236,7 @@ export default function MathExplanationModal({
                     = {mathResult.normQ.toFixed(4)}
                   </div>
                 </div>
-                <div className="pt-1 border-t border-stone-200">
+                <div className="pt-1 border-t border-stone-200 break-words">
                   <span className="font-bold text-stone-800">
                     {isWeighted ? "‖f_w‖" : "‖f‖"}
                   </span>{" "}
@@ -286,11 +292,11 @@ export default function MathExplanationModal({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                Plain-Text Proof (Ready for Exam / Defense)
+                Plain-Text Exam Proof
               </span>
               <button
                 onClick={handleCopyProof}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700"
               >
                 {copied ? (
                   <>
@@ -303,17 +309,17 @@ export default function MathExplanationModal({
                 )}
               </button>
             </div>
-            <pre className="bg-[#1F191A] text-emerald-300 text-xs p-4 rounded-2xl overflow-x-auto leading-relaxed font-mono">
+            <pre className="bg-[#1F191A] text-emerald-300 text-[11px] sm:text-xs p-3.5 sm:p-4 rounded-2xl overflow-x-auto leading-relaxed font-mono">
               {mathResult.stepsString}
             </pre>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-stone-50 border-t border-stone-200 flex justify-end">
+        <div className="px-4 sm:px-6 py-3.5 bg-stone-50 border-t border-stone-200 flex justify-end shrink-0">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-[#7B1113] hover:bg-[#5f0c0e] text-white text-sm font-bold"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#7B1113] hover:bg-[#5f0c0e] text-white text-sm font-bold"
           >
             Close Breakdown
           </button>
