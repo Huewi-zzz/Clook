@@ -98,7 +98,7 @@ export default function ClookLanding({
               <span className="inline-flex items-center gap-1 rounded-md bg-[#23183F] px-2 py-0.5 text-xs font-semibold text-[#F8F7FF] border border-[rgba(123,140,222,0.25)]">
                 <Sigma className="h-3 w-3 text-[#7B8CDE]" /> real math
               </span>{" "}
-              in seconds, and claim what's yours at the{" "}
+              in seconds, and claim what&apos;s yours at the{" "}
               <span className="inline-flex items-center gap-1 rounded-md bg-[#23183F] px-2 py-0.5 text-xs font-semibold text-[#F8F7FF] border border-[rgba(123,140,222,0.25)]">
                 <MapPin className="h-3 w-3 text-[#3CD68C]" /> right desk
               </span>

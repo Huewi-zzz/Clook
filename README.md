@@ -102,20 +102,77 @@ cd hanapcampus
 npm install
 ```
 
-### 2. Set up your local environment variable
-Create a file named `.env.local` in the main `hanapcampus` folder (copying `.env.example`) and add your officer passcode:
+### 2. Set up your local environment variables
+Create `.env.local` in the main `hanapcampus` folder and add your officer passcode. To use Supabase for shared data and photos, also add your Supabase project URL and publishable/anon key:
 ```env
 ADMIN_PASSCODE=YourStrongOfficerPasscode2026
+NEXT_PUBLIC_SUPABASE_URL=your-project-url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 ```
 *(Never commit `.env.local` to GitHub—it is ignored automatically by `.gitignore`.)*
 
-### 3. Verify the Linear Algebra math engine
+### 3. Set up shared photo uploads in Supabase
+Create a **public** Storage bucket named `found-item-photos`, set its file limit to **5 MiB**, and allow `image/jpeg`, `image/png`, and `image/webp`. In the Supabase SQL Editor, run this policy once to allow anonymous uploads:
+```sql
+create policy "Allow anonymous photo uploads"
+on storage.objects
+for insert
+to anon
+with check (bucket_id = 'found-item-photos');
+```
+Anyone can view photos in this public bucket, and this policy allows anyone to upload. A per-file limit does not limit total storage or costs; add authentication and abuse protections before using this setup for a public production site.
+
+### 4. Set up the shared found-items table
+Run this in the Supabase SQL Editor if `public.found_items` does not already exist. These policies allow anonymous visitors to view and report items:
+```sql
+create table if not exists public.found_items (
+  id text primary key,
+  title text not null,
+  type text not null,
+  color text not null,
+  marks text not null default 'None',
+  location text not null,
+  location_category text not null,
+  brand_description text not null default '',
+  date_found text not null,
+  claim_location text not null,
+  image_url text not null default '',
+  claimed_status boolean not null default false,
+  vector integer[] not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.found_items enable row level security;
+grant select, insert on public.found_items to anon;
+
+create policy "Anon can read found items"
+on public.found_items for select to anon
+using (true);
+
+create policy "Anon can insert found items"
+on public.found_items for insert to anon
+with check (true);
+```
+
+To let anonymous visitors add a photo to an item that has none, grant updates to the `image_url` column only:
+```sql
+revoke update on public.found_items from anon;
+grant update (image_url) on public.found_items to anon;
+
+create policy "Anon can add photo to unpictured items"
+on public.found_items for update to anon
+using (image_url = '')
+with check (image_url <> '');
+```
+This allows one photo to be added to an item, but does not allow anonymous updates to other item fields.
+
+### 5. Verify the Linear Algebra math engine
 Run the independent verification script to confirm all Basic Mode test cases (`100.0%`, `44.7%`, `51.6%`, `22.4%`, empty-query guard) and IDF Weighted checks pass:
 ```bash
 node scripts/verifyMath.mjs
 ```
 
-### 4. Start the development server
+### 6. Start the development server
 ```bash
 npm run dev
 ```
@@ -128,6 +185,7 @@ Open `http://localhost:3000` in your browser.
 2. In Vercel's **Environment Variables** section, add:
    - **Key:** `ADMIN_PASSCODE`
    - **Value:** *(your chosen officer passcode)*
+   - **Keys:** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` *(when using Supabase)*
 3. Click **Deploy**. Always run `npm run build` locally before pushing major updates.
 
 ---

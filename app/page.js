@@ -44,7 +44,12 @@ import {
 import {
   fetchFoundItems,
   insertFoundItem,
-  markItemAsClaimed
+  saveFoundItemPhoto,
+  markItemAsClaimed,
+  isSupabaseConfigured,
+  uploadFoundItemPhoto,
+  validateFoundItemPhoto,
+  MAX_FOUND_ITEM_PHOTO_SIZE_BYTES
 } from "../lib/supabase";
 import MathExplanationModal from "../components/MathExplanationModal";
 import MatrixViewModal from "../components/MatrixViewModal";
@@ -112,12 +117,17 @@ export default function ClookPage() {
   const [activeQueryTags, setActiveQueryTags] = useState([]);
   const [emptyClueWarning, setEmptyClueWarning] = useState("");
 
-  // REPORT FOUND: Custom + Quick-Pick Clue Tags across ALL 5 groups
+  // REPORT FOUND: Custom + Quick-Pick Clue Tags + Photo Upload State
   const [reportForm, setReportForm] = useState(INITIAL_REPORT_FORM);
   const [reportTagsByGroup, setReportTagsByGroup] = useState(EMPTY_GROUP_TAGS);
   const [reportInputs, setReportInputs] = useState(EMPTY_GROUP_INPUTS);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportFeedback, setReportFeedback] = useState("");
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [photoError, setPhotoError] = useState("");
+  const [photoInputKey, setPhotoInputKey] = useState(0);
+  const [uploadingBoardPhotoFor, setUploadingBoardPhotoFor] = useState(null);
+  const [boardPhotoFeedback, setBoardPhotoFeedback] = useState(null);
 
   // Modals State
   const [isMatrixModalOpen, setIsMatrixModalOpen] = useState(false);
@@ -131,6 +141,85 @@ export default function ClookPage() {
   const [claimError, setClaimError] = useState("");
   const [isClaiming, setIsClaiming] = useState(false);
 
+  const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0] || null;
+    setPhotoError("");
+
+    if (!file) {
+      setSelectedPhoto(null);
+      return;
+    }
+
+    const validationError = validateFoundItemPhoto(file);
+    if (validationError) {
+      setSelectedPhoto(null);
+      setPhotoError(validationError);
+      event.target.value = "";
+      return;
+    }
+
+    setSelectedPhoto(file);
+    setReportForm((current) => ({ ...current, imageUrl: "" }));
+  };
+
+  // Attach a photo to an existing board item
+  const handleBoardItemPhotoChange = async (item, event) => {
+    const file = event.target.files?.[0] || null;
+    event.target.value = "";
+    if (!file) return;
+
+    const validationError = validateFoundItemPhoto(file);
+    if (validationError) {
+      setBoardPhotoFeedback({
+        itemId: item.id,
+        message: validationError,
+        isError: true
+      });
+      return;
+    }
+
+    setUploadingBoardPhotoFor(item.id);
+    setBoardPhotoFeedback({
+      itemId: item.id,
+      message: "Uploading photo...",
+      isError: false
+    });
+
+    try {
+      const imageUrl = await uploadFoundItemPhoto(file);
+      const savedItem = await saveFoundItemPhoto(item, imageUrl);
+      setItems((currentItems) =>
+        currentItems.map((currentItem) =>
+          currentItem.id === savedItem.id ? savedItem : currentItem
+        )
+      );
+      setBoardPhotoFeedback({
+        itemId: item.id,
+        message: "Photo added.",
+        isError: false
+      });
+    } catch (err) {
+      const errorDetails =
+        err && typeof err === "object"
+          ? ["message", "details", "hint", "code"]
+              .map((key) => err[key])
+              .filter((value) => typeof value === "string" && value.trim())
+              .join(" | ")
+          : String(err || "");
+      const reason = errorDetails || "Unknown error. Check the browser console.";
+
+      console.error(`Failed to add a photo to found item ${item.id}: ${reason}`, err);
+      setBoardPhotoFeedback({
+        itemId: item.id,
+        message: `Could not add photo: ${reason}`,
+        isError: true
+      });
+    } finally {
+      setUploadingBoardPhotoFor(null);
+    }
+  };
+
+  // Load campus items on mount (with safe legacy 9-dimension migration)
   useEffect(() => {
     let mounted = true;
     async function loadItems() {
@@ -367,6 +456,11 @@ export default function ClookPage() {
       return;
     }
 
+    if (selectedPhoto && !isSupabaseConfigured) {
+      setReportFeedback("Photo uploads require Supabase to be configured.");
+      return;
+    }
+
     setIsSubmittingReport(true);
     setReportFeedback("");
 
@@ -404,20 +498,40 @@ export default function ClookPage() {
       vector: vectorizeItem(attributes, nextVocab)
     };
 
+    let failedStep = selectedPhoto ? "upload the photo" : "save the item";
     try {
-      const savedItem = await insertFoundItem(newItemPayload);
+      if (selectedPhoto) {
+        newItemPayload.imageUrl = await uploadFoundItemPhoto(selectedPhoto);
+      }
+
+      failedStep = "save the found item";
+      const savedItem = await insertFoundItem(newItemPayload, {
+        requireSupabase: Boolean(selectedPhoto)
+      });
       setItems((prev) => [savedItem, ...prev]);
       setReportForm(INITIAL_REPORT_FORM);
       setReportTagsByGroup(EMPTY_GROUP_TAGS);
       setReportInputs(EMPTY_GROUP_INPUTS);
+      setSelectedPhoto(null);
+      setPhotoError("");
+      setPhotoInputKey((k) => k + 1);
       setReportFeedback("SUCCESS");
       setTimeout(() => {
         setReportFeedback("");
         setActiveTab("board");
       }, 1200);
     } catch (err) {
-      console.error("Failed to save found item:", err);
-      setReportFeedback("Could not save item. Please try again.");
+      const errorDetails =
+        err && typeof err === "object"
+          ? ["message", "details", "hint", "code"]
+              .map((key) => err[key])
+              .filter((value) => typeof value === "string" && value.trim())
+              .join(" | ")
+          : String(err || "");
+      const reason = errorDetails || "Unknown error. Check the browser console.";
+
+      console.error(`Failed to ${failedStep}: ${reason}`, err);
+      setReportFeedback(`Could not ${failedStep}: ${reason}`);
     } finally {
       setIsSubmittingReport(false);
     }
@@ -678,8 +792,12 @@ export default function ClookPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between py-3 gap-3">
             <button
-              onClick={() => setActiveTab("finder")}
+              onClick={() => {
+                setActiveTab("finder");
+                setShowLanding(true);
+              }}
               className="flex items-center gap-2.5 sm:gap-3 text-left group min-w-0"
+              aria-label="Return to Clook home"
             >
               <img
                 src="/logo.webp"
@@ -1135,14 +1253,49 @@ export default function ClookPage() {
                   }`}
                 >
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#160F29] border border-[rgba(123,140,222,0.25)] flex items-center justify-center shrink-0">
-                        {renderItemIcon(item.type)}
-                      </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#2D204E] text-[#C8C3E0]">
+                    <div className="relative h-40 w-full rounded-2xl bg-gradient-to-br from-[#2D204E] to-[#1B1233] border border-[rgba(123,140,222,0.22)] overflow-hidden">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center gap-1">
+                          {renderItemIcon(item.type)}
+                          <span className="text-[10px] font-bold uppercase text-[#C8C3E0]">
+                            {item.type}
+                          </span>
+                        </div>
+                      )}
+                      <span className="absolute top-2 right-2 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#160F29]/90 text-[#C8C3E0]">
                         {item.dateFound}
                       </span>
                     </div>
+                    {!item.imageUrl && (
+                      <label className="flex w-fit items-center gap-1.5 text-xs font-semibold text-[#FF7A59] cursor-pointer hover:underline">
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          disabled={uploadingBoardPhotoFor !== null}
+                          onChange={(event) => handleBoardItemPhotoChange(item, event)}
+                        />
+                        {uploadingBoardPhotoFor === item.id
+                          ? "Uploading photo..."
+                          : "Add photo to this item"}
+                      </label>
+                    )}
+                    {boardPhotoFeedback?.itemId === item.id && (
+                      <p
+                        role={boardPhotoFeedback.isError ? "alert" : "status"}
+                        className={`text-xs ${
+                          boardPhotoFeedback.isError ? "text-red-300" : "text-emerald-300"
+                        }`}
+                      >
+                        {boardPhotoFeedback.message}
+                      </p>
+                    )}
                     <div>
                       <h4 className="font-extrabold text-base text-[#F8F7FF] leading-snug">
                         {item.title}
@@ -1313,6 +1466,52 @@ export default function ClookPage() {
                     }
                     className="w-full px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] bg-[#160F29] text-[#F8F7FF] placeholder:text-[#8E87B0] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#FF7A59]"
                   />
+                </div>
+
+                {/* Photo Attachment & Public URL (Styled for Dark Theme + Mobile) */}
+                <div className="sm:col-span-2 bg-[#160F29] border border-[rgba(123,140,222,0.22)] rounded-2xl p-4 space-y-2.5">
+                  <label className="block text-xs font-bold uppercase text-[#FF7A59]">
+                    Attach a Photo (Optional)
+                  </label>
+                  <input
+                    key={photoInputKey}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] bg-[#23183F] text-[#E4E1F5] text-base sm:text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#2D204E] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-[#F8F7FF] focus:outline-none focus:ring-2 focus:ring-[#FF7A59]"
+                  />
+                  <p className="text-xs text-[#B6B0D2]">
+                    Maximum attachment size:{" "}
+                    {(MAX_FOUND_ITEM_PHOTO_SIZE_BYTES / (1024 * 1024)).toFixed(0)} MB.
+                    JPG, PNG, or WebP.
+                  </p>
+                  {selectedPhoto && (
+                    <p className="text-xs text-emerald-300 font-semibold">
+                      Selected: {selectedPhoto.name}
+                    </p>
+                  )}
+                  {photoError && (
+                    <p role="alert" className="text-xs text-red-300 font-semibold">
+                      {photoError}
+                    </p>
+                  )}
+
+                  <label className="block text-xs font-bold uppercase text-[#B6B0D2] pt-2">
+                    Or use a public photo URL
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={reportForm.imageUrl}
+                    onChange={(e) => {
+                      setSelectedPhoto(null);
+                      setReportForm({ ...reportForm, imageUrl: e.target.value });
+                    }}
+                    className="w-full px-4 py-2.5 rounded-xl border border-[rgba(123,140,222,0.3)] bg-[#23183F] text-[#F8F7FF] placeholder:text-[#8E87B0] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#FF7A59]"
+                  />
+                  <p className="text-xs text-[#B6B0D2]">
+                    Uploaded photos can be viewed by anyone using the public board. Cover any names or ID numbers before uploading (RA 10173).
+                  </p>
                 </div>
               </div>
 
