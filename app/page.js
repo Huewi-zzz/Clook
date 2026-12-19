@@ -568,8 +568,12 @@ export default function ClookPage() {
           <div className="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
             {/* Clook Brand Logo */}
             <button
-              onClick={() => setActiveTab("finder")}
+              onClick={() => {
+                setActiveTab("finder");
+                setShowLanding(true);
+              }}
               className="flex items-center gap-3 text-left group"
+              aria-label="Return to Clook home"
             >
               <img src="/logo.webp" alt="Clook" className="w-10 h-10 rounded-2xl object-cover border border-[rgba(123,140,222,0.35)] shadow-sm group-hover:scale-105 transition-transform shrink-0" />
               <div>
