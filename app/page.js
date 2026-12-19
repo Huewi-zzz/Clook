@@ -552,7 +552,10 @@ export default function ClookPage() {
       const res = await fetch("/api/admin/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: passcodeInput.trim() })
+        body: JSON.stringify({
+          itemId: claimModalItem.id,
+          passcode: passcodeInput.trim()
+    })
       });
       const data = await res.json();
 
