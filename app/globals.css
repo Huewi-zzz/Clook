@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #160f29;
+  --foreground: #f8f7ff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta), "Inter", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,5 +22,102 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-plus-jakarta), "Inter", sans-serif;
+}
+
+.clook-landing {
+  background-color: #160f29;
+  color: #f8f7ff;
+  font-family: var(--font-plus-jakarta), "Inter", sans-serif;
+  background-image:
+    radial-gradient(
+      ellipse 65% 55% at 78% 26%,
+      rgba(124, 92, 250, 0.26) 0%,
+      rgba(255, 82, 117, 0.12) 42%,
+      rgba(22, 15, 41, 0) 72%
+    ),
+    linear-gradient(to right, rgba(123, 140, 222, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(123, 140, 222, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 42px 42px, 42px 42px;
+}
+
+.clook-glass-card {
+  background: rgba(35, 24, 63, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(123, 140, 222, 0.22);
+  transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.clook-glass-card:hover {
+  background: rgba(45, 32, 80, 0.9);
+  border-color: rgba(123, 140, 222, 0.45);
+  transform: translateY(-4px);
+}
+
+.clook-btn-coral {
+  background: linear-gradient(135deg, #ff5275 0%, #ff7a59 100%);
+  box-shadow: 0 10px 26px -8px rgba(255, 82, 117, 0.55);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.clook-btn-coral:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px -8px rgba(255, 122, 89, 0.65);
+}
+
+@keyframes clookFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-9px); }
+}
+
+.clook-float {
+  animation: clookFloat 4.5s ease-in-out infinite;
+}
+
+@keyframes clook-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.2deg);
+  }
+}
+
+@keyframes clook-aura {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.clook-float {
+  animation: clook-float 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.clook-float:hover {
+  animation-play-state: paused;
+  transform: translateY(-6px) scale(1.03) rotate(-1deg);
+  transition: transform 250ms ease;
+}
+
+.clook-aura {
+  animation: clook-aura 3.6s ease-in-out infinite;
+}
+
+.clook-hover-glow {
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.clook-hover-glow:hover {
+  border-color: rgba(255, 122, 89, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(255, 82, 117, 0.32),
+    0 0 28px rgba(124, 92, 250, 0.42),
+    0 14px 34px -8px rgba(255, 122, 89, 0.35);
 }
