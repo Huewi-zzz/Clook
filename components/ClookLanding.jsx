@@ -238,7 +238,7 @@ export default function ClookLanding({
             <Sparkles className="h-3.5 w-3.5 text-[#FF7A59]" /> FEATURES
           </span>
           <h2 className="mt-3 text-3xl font-extrabold">
-            Everything inside the HanapCampus matcher
+            Everything inside the Clook matcher
           </h2>
         </div>
 
