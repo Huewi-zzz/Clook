@@ -1,7 +1,7 @@
 # Clook — Campus Lost & Found Smart Matcher
 > **Every clue brings it back.**
 
-**Clook** *(formerly HanapCampus)* is a web-based Campus Lost & Found application built for **Linear Algebra with Software Simulation (Long Exam 2)** by **Group 4**.
+**Clook** *(formerly HanapCampus)* is a web-based Campus Lost & Found application built for **Linear Algebra with Software Simulation (Long Exam 2)** by **Group 8**.
 
 It solves the everyday campus problem of scattered lost-and-found posts by turning item clues (type, color, marks, location, and brand) into **26-dimensional vectors** and ranking the closest found items using **manual Linear Algebra**—no black-box math libraries required.
 
@@ -190,7 +190,7 @@ Open `http://localhost:3000` in your browser.
 
 ---
 
-## Group 4 Credits
+## Group 8 Credits
 - **[Member 1 Name]** — Role *(e.g., Lead Developer / Linear Algebra Engine)*
 - **[Member 2 Name]** — Role
 - **[Member 3 Name]** — Role

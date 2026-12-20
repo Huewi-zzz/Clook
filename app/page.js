@@ -1716,7 +1716,7 @@ export default function ClookPage() {
           <div>
             <strong className="text-[#FF7A59]">{BRAND.name}</strong> — {BRAND.tagline}
           </div>
-          <div>Campus Lost &amp; Found • Group 4 • Privacy-Safe Demo (RA 10173)</div>
+          <div>Campus Lost &amp; Found • Group 8 • Privacy-Safe Demo (RA 10173)</div>
         </div>
       </footer>
 

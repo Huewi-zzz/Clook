@@ -9,7 +9,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-jetbrains-mono" ,
   weight: ["400", "500", "600"],
 });
 
@@ -25,7 +25,7 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} scroll-smooth`}
     >
-      <body className="antialiased selection:bg-[#7C5CFA]/40 selection:text-[#F8F7FF]">
+      <body suppressHydrationWarning className="antialiased selection:bg-[#7C5CFA]/40 selection:text-[#F8F7FF]">
         {children}
       </body>
     </html>

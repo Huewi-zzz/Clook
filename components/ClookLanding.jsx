@@ -38,7 +38,7 @@ export default function ClookLanding({
                 Clook
               </span>
               <span className="inline-block rounded-full bg-[#23183F] px-2 py-0.5 text-[10px] text-[#B6B0D2] border border-[rgba(123,140,222,0.2)]">
-                Group 4 · Campus Lost & Found
+                Group 8 · Campus Lost & Found
               </span>
             </div>
           </button>
@@ -127,14 +127,14 @@ export default function ClookLanding({
             <div className="flex items-center gap-3 pt-2">
               <img
                 src="/group-avatars.webp"
-                alt="Group 4 members"
+                alt="Group 8 members"
                 className="h-9 w-auto object-contain"
               />
               <p className="text-xs sm:text-sm text-[#B6B0D2]">
                 <span className="font-semibold text-[#F8F7FF]">
                   18+ campus items waiting to claim
                 </span>{" "}
-                · Built for Linear Algebra with Software Simulation by Group 4
+                · Built for Linear Algebra with Software Simulation by Group 8
               </p>
             </div>
           </div>
