@@ -137,6 +137,7 @@ export default function ClookPage() {
     mathResult: null
   });
   const [claimModalItem, setClaimModalItem] = useState(null);
+  const [previewImage, setPreviewImage] = useState(null);
   const [passcodeInput, setPasscodeInput] = useState("");
   const [claimError, setClaimError] = useState("");
   const [isClaiming, setIsClaiming] = useState(false);
@@ -1261,7 +1262,12 @@ export default function ClookPage() {
                         <img
                           src={item.imageUrl}
                           alt={item.title}
-                          className="w-full h-full object-cover"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewImage({ url: item.imageUrl, title: item.title });
+                          }}
+                          title="Click to view full photo"
+                          className="w-full h-44 object-contain bg-[#160F29] cursor-zoom-in hover:opacity-90 transition"
                         />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center gap-1">
@@ -1884,6 +1890,37 @@ export default function ClookPage() {
           </div>
         </div>
       )}
+      {previewImage && (
+  <div
+    onClick={() => setPreviewImage(null)}
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+  >
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="relative max-w-3xl w-full flex flex-col items-center"
+    >
+      <button
+        type="button"
+        onClick={() => setPreviewImage(null)}
+        className="self-end mb-3 px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer transition"
+      >
+        ✕ Close
+      </button>
+
+      <img
+        src={previewImage.url}
+        alt={previewImage.title || "Found item photo"}
+        className="max-h-[80vh] max-w-full w-auto object-contain rounded-2xl border border-white/15 shadow-2xl bg-[#160F29]"
+      />
+
+      {previewImage.title && (
+        <p className="mt-3 text-sm font-semibold text-white text-center">
+          {previewImage.title}
+        </p>
+      )}
+    </div>
+  </div>
+)}
     </div>
   );
 }
